@@ -6,7 +6,7 @@ import { chromium } from 'playwright-core';
 const url = process.argv[2] ?? 'http://localhost:5173/';
 await mkdir('screenshots', { recursive: true });
 const where = process.env.BROWSER ? { executablePath: process.env.BROWSER } : { channel: 'chrome' };
-const browser = await chromium.launch({ ...where, args: ['--ignore-gpu-blocklist', `--use-angle=${process.platform === 'win32' ? 'd3d11' : 'gl'}`] });
+const browser = await chromium.launch({ ...where, args: ['--ignore-gpu-blocklist', '--disable-accelerated-video-decode', `--use-angle=${process.platform === 'win32' ? 'd3d11' : 'gl'}`] });
 let failed = false;
 const report = (name, ok, extra = '') => { failed ||= !ok; console.log(ok ? 'ok  ' : 'FAIL', name, extra); };
 const open = async (path = '?quality=full', options = {}, before) => {
@@ -51,6 +51,16 @@ const checks = [
     report('the torn edge keeps moving when scrolling stops', !one.equals(await page.screenshot()));
     await goTo(page, 1);
     await page.waitForFunction(() => document.querySelector('.works-stage canvas').style.visibility === 'hidden');
+    const third = () => page.evaluate(() => document.querySelectorAll('.project')[2].getBoundingClientRect().top / innerHeight);
+    await page.evaluate(() => scrollBy(0, document.querySelectorAll('.project')[2].getBoundingClientRect().top - 100));
+    await page.waitForTimeout(400);
+    const place = await third();
+    await page.setViewportSize({ width: 1100, height: 600 });
+    await page.waitForTimeout(500);
+    report('resizing the window keeps the place', Math.abs(await third() - place) < 0.05, `${place.toFixed(2)} ${(await third()).toFixed(2)}`);
+    await page.setViewportSize({ width: 1440, height: 720 });
+    await goTo(page, 1);
+    await page.waitForTimeout(400);
     const under = await page.evaluate(() => document.elementFromPoint(400, 480).closest('.project') !== null);
     report('the pointer reaches the projects once the wall is gone', under);
     await goTo(page, 0);

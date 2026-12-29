@@ -6,7 +6,7 @@ import { chromium } from 'playwright-core';
 const url = process.argv[2] ?? 'http://localhost:5173/';
 await mkdir('screenshots', { recursive: true });
 const where = process.env.BROWSER ? { executablePath: process.env.BROWSER } : { channel: 'chrome' };
-const browser = await chromium.launch({ ...where, args: ['--ignore-gpu-blocklist', `--use-angle=${process.platform === 'win32' ? 'd3d11' : 'gl'}`] });
+const browser = await chromium.launch({ ...where, args: ['--ignore-gpu-blocklist', '--disable-accelerated-video-decode', `--use-angle=${process.platform === 'win32' ? 'd3d11' : 'gl'}`] });
 let failed = false;
 const report = (name, ok, extra = '') => { failed ||= !ok; console.log(ok ? 'ok  ' : 'FAIL', name, extra); };
 const open = async (path, options = {}, before) => {
@@ -24,11 +24,12 @@ const cardTop = (page, n) => page.evaluate((i) => Math.round(document.querySelec
 const opened = (page) => page.waitForFunction(() => document.querySelector('.projects').classList.contains('is-page'));
 const onLanding = (page) => page.waitForFunction(() => !document.querySelector('.projects').classList.contains('is-page') && location.pathname === '/');
 const toButton = async (page) => {
-  await page.evaluate(() => scrollTo(0, 1e6));
+  await page.evaluate(() => document.querySelector('#projects-end').scrollIntoView({ behavior: 'instant' }));
   await shown(page, 3);
   await page.waitForTimeout(1500);
 };
-const atEnd = (page) => page.evaluate(() => Math.abs(document.querySelector('.projects').getBoundingClientRect().bottom - innerHeight) < 3);
+// The section's end is on screen, and Media has not begun to cover it.
+const atEnd = (page) => page.evaluate(() => Math.abs(document.querySelector('.projects').getBoundingClientRect().bottom - innerHeight) < 3 && Math.abs(document.querySelector('#media-hold').getBoundingClientRect().top) < 3);
 const count = (page) => page.locator('.projects-count > span').first().textContent();
 
 const checks = [
