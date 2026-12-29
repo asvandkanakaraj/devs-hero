@@ -6,7 +6,7 @@ import { toShare } from '../src/works/layout.js';
 const url = process.argv[2] ?? 'http://localhost:5173/';
 await mkdir('screenshots', { recursive: true });
 const where = process.env.BROWSER ? { executablePath: process.env.BROWSER } : { channel: 'chrome' };
-const browser = await chromium.launch({ ...where, args: ['--ignore-gpu-blocklist', `--use-angle=${process.platform === 'win32' ? 'd3d11' : 'gl'}`] });
+const browser = await chromium.launch({ ...where, args: ['--ignore-gpu-blocklist', '--disable-accelerated-video-decode', `--use-angle=${process.platform === 'win32' ? 'd3d11' : 'gl'}`] });
 let failed = false;
 const report = (name, ok, extra = '') => { failed ||= !ok; console.log(ok ? 'ok  ' : 'FAIL', name, extra); };
 const open = async (path = '', options = {}, before) => {

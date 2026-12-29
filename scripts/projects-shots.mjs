@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core';
 const [url = 'http://localhost:5173/', width = 1440, height = 720, name = 'projects'] = process.argv.slice(2);
 await mkdir('screenshots', { recursive: true });
 const where = process.env.BROWSER ? { executablePath: process.env.BROWSER } : { channel: 'chrome' };
-const browser = await chromium.launch({ ...where, args: ['--ignore-gpu-blocklist', `--use-angle=${process.platform === 'win32' ? 'd3d11' : 'gl'}`] });
+const browser = await chromium.launch({ ...where, args: ['--ignore-gpu-blocklist', '--disable-accelerated-video-decode', `--use-angle=${process.platform === 'win32' ? 'd3d11' : 'gl'}`] });
 const touch = +width < 600 ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {};
 // Below 1: share of the tear. From 1: that many screens of scrolling, less one, past it.
 const shoot = async (points) => {

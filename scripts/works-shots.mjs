@@ -7,7 +7,7 @@ const [url = 'http://localhost:5173/', width = 1440, height = 720, name = 'works
 await mkdir('screenshots', { recursive: true });
 // Set BROWSER to use another browser, for example BROWSER=/usr/bin/brave
 const where = process.env.BROWSER ? { executablePath: process.env.BROWSER } : { channel: 'chrome' };
-const browser = await chromium.launch({ ...where, args: ['--ignore-gpu-blocklist', `--use-angle=${process.platform === 'win32' ? 'd3d11' : 'gl'}`] });
+const browser = await chromium.launch({ ...where, args: ['--ignore-gpu-blocklist', '--disable-accelerated-video-decode', `--use-angle=${process.platform === 'win32' ? 'd3d11' : 'gl'}`] });
 const shoot = async (points) => {
   const page = await browser.newPage({ viewport: { width: +width, height: +height } });
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.log(m.type(), m.text().slice(0, 600)));
