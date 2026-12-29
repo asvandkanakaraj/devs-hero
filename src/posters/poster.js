@@ -16,6 +16,9 @@
 //   tone           for photographs: 1 = a wash of grey under the ink lines
 //   pale           0-1, fades towards the background colour (`field`)
 //   printed        0-1, appears from the top down
+//   blur           0-1, out of focus
+//   unveil         0-1, uncovered from the bottom up behind a torn ink edge
+//   zoom           size of the picture inside its sheet, 1 = fits exactly
 //
 // create() also takes the sheet's own `width` and `height`, and `cutout: true` for pictures with a
 // transparent background.
@@ -72,23 +75,43 @@ const fragmentHead = /* glsl */ `
 layout(location = 1) out highp vec4 gNormalDepth;
 uniform vec3 uPaper, uInk, uField;
 uniform vec2 uSize;
-uniform float uTone, uExposure, uPale, uPrinted;
+uniform float uTone, uExposure, uPale, uPrinted, uBlur, uUnveil, uZoom, uTime;
 uniform sampler2D uArt;
 uniform float uColour, uWave, uBreeze, uFacing, uCard, uSpacing, uThickness, uWobble, uBreakup, uShadow, uSolid, uPx;
 varying vec2 vArt;
 varying float vFace;
 #define vSeed uCard
-${inkHatchGlsl}`;
+${inkHatchGlsl}
+// A soft disc: rings of samples, each from a smaller copy of the picture.
+vec3 blurred(vec2 at) {
+  vec3 sum = texture2D(uArt, at, uBlur * 3.0).rgb;
+  for (int i = 1; i < 24; i++) {
+    float turn = float(i) * 2.39996, far = sqrt(float(i) / 24.0) * uBlur * 0.02;
+    vec2 to = at + vec2(cos(turn) / uSize.x, sin(turn) / uSize.y) * uSize.y * far;
+    sum += texture2D(uArt, clamp(to, 0.0, 1.0), uBlur * 3.0).rgb;
+  }
+  return sum / 24.0;
+}`;
 
 const fragmentBody = /* glsl */ `
 {
   float light = clamp(reflectedLight.directDiffuse.r, 0.0, 1.0);
-  vec4 picture = texture2D(uArt, vArt);
+  vec2 at = (vArt - 0.5) / uZoom + 0.5;
+  vec4 picture = texture2D(uArt, at);
+  if (uBlur > 0.0) picture.rgb = blurred(at);
   #ifdef CUTOUT
     if (picture.a < 0.5) discard;
   #endif
   // Prints in from the top, in blots.
   if (uPrinted < 1.0 && (1.0 - vArt.y) * 0.6 + inkNoise(vArt * uSize * 1.4 + uCard) * 0.4 > uPrinted) discard;
+  // The same torn edge as between the sections: a lip of bare paper, a strip of ink, another lip, the picture.
+  float torn = 1.0;
+  vec2 tornAt = vArt * uSize + uCard * 5.0;
+  if (uUnveil < 1.0) {
+    torn = mix(-0.28, 1.56, uUnveil) - vArt.y + (inkNoise(tornAt * 0.75 - vec2(0.0, uTime * 0.7)) - 0.5) * 0.42
+      + (inkNoise(tornAt * 2.9 + uTime * 0.5) - 0.5) * 0.13 + (inkNoise(tornAt * 17.0 + floor(uTime * 9.0) * 3.7) - 0.5) * 0.03;
+    if (torn < 0.0) discard;
+  }
   vec3 art = mix(uPaper, picture.rgb, step(0.5, vFace));
   float grey = sqrt(dot(art, vec3(0.2126, 0.7152, 0.0722)));
 
@@ -114,6 +137,10 @@ const fragmentBody = /* glsl */ `
   float blot = inkNoise(vArt * vec2(5.0, 7.0) + uCard * 3.1) * 0.65 + inkNoise(vArt * vec2(19.0, 27.0)) * 0.35;
   float soaked = smoothstep(blot - 0.12, blot + 0.12, uColour * 1.24 - 0.12);
   vec3 sheet = mix(mix(bare, uInk, printed), mix(art, uInk, shaded), soaked);
+  if (uUnveil < 1.0) {
+    float strip = 0.1 + inkNoise(tornAt * 1.6 + 9.0) * 0.13, lip = 0.012 + 0.014 * inkNoise(tornAt * 6.0);
+    if (torn < strip + lip) sheet = torn < lip || torn > strip ? uPaper : uInk;
+  }
   gl_FragColor = vec4(inkEncode(mix(sheet, uField, uPale)), 1.0);
   gNormalDepth = vec4(normal, 1.0 / vViewPosition.z);
 }`;
@@ -175,7 +202,7 @@ export function createPosters(renderer) {
       uPinned: { value: +pinned }, uTouch: { value: new THREE.Vector2() }, uTime: { value: 0 }, uCard: { value: seed },
       uFacing: facing, uColour: { value: 0 }, uArt: { value: blank }, uPaper: { value: new THREE.Color(PAPER) },
       uSize: { value: new THREE.Vector2(width, height) }, uField: { value: new THREE.Color(field) },
-      uTone: { value: 0 }, uExposure: { value: 1 }, uPale: { value: 0 }, uPrinted: { value: 1 },
+      uTone: { value: 0 }, uExposure: { value: 1 }, uPale: { value: 0 }, uPrinted: { value: 1 }, uBlur: { value: 0 }, uUnveil: { value: 1 }, uZoom: { value: 1 },
     };
     const material = new THREE.MeshLambertMaterial();
     if (cutout) material.defines = { CUTOUT: '' };
@@ -263,7 +290,7 @@ export function createPosters(renderer) {
         picture = null;
         if (pinned) { tagUniforms.uText.value.dispose(); tagUniforms.uText.value = blank; }
       },
-      show({ position, quaternion, scale, bend = 0, flutter = 0, colour = 1, wave = 0, breeze = 0, roll = 1, tag: tagShown = 0, time = 0, tone = 0, pale = 0, printed = 1 }) {
+      show({ position, quaternion, scale, bend = 0, flutter = 0, colour = 1, wave = 0, breeze = 0, roll = 1, tag: tagShown = 0, time = 0, tone = 0, pale = 0, printed = 1, blur = 0, unveil = 1, zoom = 1 }) {
         mesh.position.copy(position);
         mesh.quaternion.copy(quaternion);
         mesh.scale.setScalar(scale);
@@ -279,6 +306,9 @@ export function createPosters(renderer) {
         own.uExposure.value = picture?.exposure ?? 1;
         own.uPale.value = pale;
         own.uPrinted.value = printed;
+        own.uBlur.value = blur;
+        own.uUnveil.value = unveil;
+        own.uZoom.value = zoom;
         if (tag) { tagUniforms.uTag.value = tagShown; tag.visible = tagShown > 0.01; }
       },
     };
