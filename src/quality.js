@@ -7,14 +7,28 @@ export const isTouch = matchMedia('(hover: none) and (pointer: coarse)').matches
 const MAX_PIXELS = isTouch ? 1.7e6 : 4.2e6;
 const LOWEST = 0.4, SLOW = 18.5, GOAL = 15; // milliseconds per frame; 60 fps is 16.7
 
-export function createQuality(onChange) {
+// A guess before the first frame is drawn, so a weak device does not have to stutter first. Such devices
+// start with one render pixel per canvas pixel; when they turn out to be fast, the size still goes up.
+function isWeak(gl) {
+  const wanted = params.get('quality');
+  if (wanted) return wanted === 'low'; // ?quality=low shows what weak devices get
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const gpu = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  if (/swiftshader|llvmpipe|basic render|intel/i.test(gpu)) return true;
+  if (/apple/i.test(gpu)) return false;
+  const { deviceMemory: memory, hardwareConcurrency: cores } = navigator; // memory is unknown in Safari and Firefox
+  return memory <= 4 || cores <= 4 || (isTouch && !(memory >= 8));
+}
+
+export function createQuality(gl, onChange) {
   // ?quality=full switches the automatic part off, for screenshots and measuring.
   const fixed = params.get('quality') === 'full';
-  let scale = 1, frames = 0, total = 0, settle = 30;
+  const weak = isWeak(gl);
+  let scale = weak ? 0.67 : 1, times = [], total = 0, settle = 30;
   let trial = null; // the last change, until the next measurement shows whether it was right
-  let smooth = 0, patience = 6000; // milliseconds of smooth running before trying a larger size
+  let smooth = 0, patience = weak ? 12000 : 6000; // milliseconds of smooth running before trying a larger size
   let hold = 0; // measurements to wait before trying a smaller size again
-  const restart = () => { frames = total = 0; settle = 30; };
+  const restart = () => { times = []; total = 0; settle = 30; };
   document.addEventListener('visibilitychange', restart); // time spent in another tab does not count
 
   const change = (next, average) => {
@@ -38,16 +52,19 @@ export function createQuality(onChange) {
     },
     get scale() { return scale; },
     // Redraw shadows every so many frames.
-    get shadowEvery() { return scale <= LOWEST ? 6 : scale < 0.9 ? 3 : 2; },
+    get shadowEvery() { return scale <= LOWEST ? 6 : weak ? 4 : scale < 0.9 ? 3 : 2; },
     frame(ms) {
       if (fixed) return;
       ms = Math.min(ms, 3000);
       if (settle > 0) { settle -= ms > 60 ? 10 : 1; return; } // loading and resizing are always slow
       total += ms;
-      if (++frames < 50 && total < 1200) return;
-      const average = total / frames, slow = average > SLOW;
+      times.push(ms);
+      if (times.length < 50 && (total < 1200 || times.length < 3)) return;
+      // The middle value, so a single hiccup does not count.
+      const average = times.sort((a, b) => a - b)[times.length >> 1], slow = average > SLOW;
       smooth = slow ? 0 : smooth + total;
-      frames = total = 0;
+      times = [];
+      total = 0;
       if (hold > 0) hold--;
 
       if (trial?.up && slow) {

@@ -44,7 +44,7 @@ vSeed = 0.0;
 
 const fragmentHead = /* glsl */ `
 layout(location = 1) out highp vec4 gNormalDepth;
-uniform vec3 uBase, uInk, uLine;
+uniform vec3 uBase, uShade, uInk, uLine;
 uniform float uTone, uFill, uSpacing, uThickness, uWobble, uBreakup, uShadow, uSolid, uPx;
 uniform bool uGrey;
 #ifdef HAS_PRINT
@@ -142,7 +142,8 @@ const fragmentBody = /* glsl */ `
   float lines = 0.0;
   if (dark > uShadow - 0.5 * uBreakup) lines = inkHatch(q, max(unit, 1e-5), dark);
   lines = max(lines, smoothstep(1.12, 1.19, dark)); // the very darkest parts close up completely
-  vec3 colour = mix(uBase, uLine, lines);
+  // The shadow colour starts just before the hatching does.
+  vec3 colour = mix(mix(uBase, uShade, step(uShadow - 0.04, dark)), uLine, lines);
   if (uGrey) colour = uBase * (0.25 + 0.6 * light);
   #ifdef HOLLOW
     if (!gl_FrontFacing) colour = uInk;
@@ -174,7 +175,7 @@ const fragmentBody = /* glsl */ `
 }
 `;
 
-export function inkMaterial(slot, { tint = 1, tone = 0, fill = 0, doubleSided = false, hollow = false, pale = false, flat = false, seamless = false, fine = false, steady = false, geometry }) {
+export function inkMaterial(slot, { tint = 1, tone = 0, fill = 0, doubleSided = false, hollow = false, pale = false, flat = false, seamless = false, fine = false, steady = false, motion, geometry }) {
   // A pale part on a dark piece swaps the slot's two colours back to ink on paper.
   const color = pale ? slot.lineColor : slot.color;
   const lineColor = pale ? undefined : slot.lineColor;
@@ -190,6 +191,7 @@ export function inkMaterial(slot, { tint = 1, tone = 0, fill = 0, doubleSided = 
   if (flat) material.defines.FLAT = '';
   const own = {
     uBase: { value: new THREE.Color(color).multiplyScalar(tint) },
+    uShade: { value: new THREE.Color((!pale && slot.shade) || color).multiplyScalar(tint) },
     uLine: { value: new THREE.Color(lineColor ?? config.colors.ink) },
     uTone: { value: tone }, uFill: { value: fill },
   };
@@ -200,6 +202,7 @@ export function inkMaterial(slot, { tint = 1, tone = 0, fill = 0, doubleSided = 
   }
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, ink, own);
+    if (motion) addMotion(shader, motion);
     shader.vertexShader = shader.vertexShader
       .replace('void main() {', `${vertexHead}\nvoid main() {`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${vertexBody}`);
@@ -207,6 +210,25 @@ export function inkMaterial(slot, { tint = 1, tone = 0, fill = 0, doubleSided = 
       .replace('void main() {', `${fragmentHead}\nvoid main() {`)
       .replace('#include <opaque_fragment>', fragmentBody);
   };
+  if (motion) material.customProgramCacheKey = () => `ink ${motion.name}`;
+  return material;
+}
+
+// Lets the piece's own GLSL move each vertex and its normal, before lighting.
+function addMotion(shader, { glsl, uniforms }) {
+  Object.assign(shader.uniforms, uniforms);
+  const move = 'vec3 movedPoint = position, movedNormal = normal;\nmoveVertex(movedPoint, movedNormal);\n';
+  shader.vertexShader = shader.vertexShader
+    .replace('void main() {', `${glsl}\nvoid main() {\n${move}`)
+    .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = movedNormal;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = movedPoint;');
+}
+
+// The same movement for the shadow map.
+export function shadowMaterial(motion) {
+  const material = new THREE.MeshDepthMaterial();
+  material.onBeforeCompile = (shader) => addMotion(shader, motion);
+  material.customProgramCacheKey = () => `shadow ${motion.name}`;
   return material;
 }
 

@@ -2,7 +2,7 @@
 // Wind comes from behind the pillars straight at the viewer, so the back billows
 // towards the camera and both empty sleeves fly out, one each side, cuffs open.
 import * as THREE from 'three';
-import { FIGURE_HEIGHT, LEG, lerp, sheet, updateNormals, smoothstep } from './geometry.js';
+import { FIGURE_HEIGHT, LEG, WIND_LOOP, floatTexture, glslFloat, lerp, sheet, smoothstep } from './geometry.js';
 
 // Rest shape. Each row runs from the left front edge, round the back, to the right
 // front edge. `t` is the distance from neck (0) to hem (1).
@@ -38,13 +38,20 @@ function restPoint(s, t) {
 
 const S = 72, T = 54, RIB = 0.9;
 
+// Column and row of every vertex, so the graphics card can find its neighbours.
+function addGrid(geometry, columns, rows) {
+  const grid = new Float32Array((columns + 1) * (rows + 1) * 2);
+  for (let j = 0, i = 0; j <= rows; j++) for (let c = 0; c <= columns; c++, i += 2) grid.set([c, j], i);
+  geometry.setAttribute('grid', new THREE.BufferAttribute(grid, 2));
+}
+
 export function hoodie({ height, print, hood: hoodState }) {
   const k = height / FIGURE_HEIGHT;
   // The last stretch is the ribbed hem: pulled in, with tighter lines.
   const body = sheet(S, T, (s, t) => ({ p: restPoint(s, t), hatch: [s * 3.4, t * 2], tone: t > RIB ? 0.53 : 0 }), true);
+  addGrid(body, S, T);
   const rest = body.attributes.position.array.slice();
   const normals = body.attributes.normal.array.slice();
-  const moved = body.attributes.position.array;
 
   // Print: laid out by distance along the cloth, so it stays rectangular on the back.
   if (print) {
@@ -68,31 +75,52 @@ export function hoodie({ height, print, hood: hoodState }) {
     body.setAttribute('print', new THREE.BufferAttribute(uv, 2));
   }
 
+  // The graphics card moves the cloth. It reads the shape at rest from a small table: positions in
+  // the lower half, normals in the upper half, one entry per vertex.
+  const table = new Float32Array((S + 1) * (T + 1) * 2 * 4);
+  for (let i = 0; i < rest.length / 3; i++) {
+    table.set(rest.subarray(i * 3, i * 3 + 3), i * 4);
+    table.set(normals.subarray(i * 3, i * 3 + 3), ((S + 1) * (T + 1) + i) * 4);
+  }
+  for (let i = 0; i < rest.length; i++) body.attributes.position.array[i] *= k;
+  const air = { value: new THREE.Vector3() }; // wind, gust, lift
+  const shared = { uAir: air, uRest: { value: floatTexture(table, S + 1, (T + 1) * 2) } };
+
   // Wind: waves that travel from the shoulders and grow towards the free hem,
   // plus long folds that fan out from the shoulders.
-  function pose({ wind, gust, lift }) {
-    for (let j = 0, i = 0; j <= T; j++) {
-      const t = j / T;
-      const free = smoothstep(t, 0.1, 1) ** 1.2;
-      const folds = smoothstep(t, 0.1, 0.45);
-      for (let c = 0; c <= S; c++, i += 3) {
-        const s = c / S;
-        // The printed back stays calm; the sides and the hem carry the wind.
-        const lively = Math.max(smoothstep(Math.abs(s - 0.5), 0.16, 0.4), smoothstep(t, 0.8, 1) * 0.6);
-        const wave = Math.sin(t * 5 - wind * 3 + s * 2.4) * 0.16 + Math.sin(t * 9 - wind * 5.1 - s * 6) * 0.07;
-        const fold = (0.5 - Math.abs(Math.sin(s * 10.5 + Math.sin(s * 9) * 0.8 + t * 1.6 + Math.sin(t * 4 - wind) * 0.35)) ** 0.7)
-          * 0.24 * (0.35 + 0.65 * Math.sin(s * 7 + 1.2) ** 2) * (1 - 0.6 * smoothstep(t, 0.72, RIB))
-          + Math.sin(s * 13 - t * 6 - wind * 0.7) * 0.04;
-        const out = free * wave * (0.3 + 0.9 * lively) * (1 + gust * 0.7) + folds * fold * (0.12 + 0.88 * lively);
-        const up = free * (Math.sin(wind * 1.3 - t * 3) * 0.1 + Math.sin(s * 4 - wind * 1.9) * 0.09 + lift * 0.4);
-        moved[i] = (rest[i] * (1 + free * gust * 0.12) + normals[i] * out + free * Math.sin(wind * 1.6 - t * 2) * 0.1) * k;
-        moved[i + 1] = (rest[i + 1] + normals[i + 1] * out + up) * k;
-        moved[i + 2] = (rest[i + 2] + normals[i + 2] * out) * k;
-      }
-    }
-    body.attributes.position.needsUpdate = true;
-    updateNormals(body);
-  }
+  const bodyGlsl = /* glsl */ `
+    uniform vec3 uAir;
+    uniform highp sampler2D uRest;
+    vec3 bodyPoint(ivec2 cell) {
+      float s = float(cell.x) / ${S}.0, t = float(cell.y) / ${T}.0;
+      vec3 rest = texelFetch(uRest, cell, 0).xyz, away = texelFetch(uRest, cell + ivec2(0, ${T + 1}), 0).xyz;
+      float wind = uAir.x, gust = uAir.y, lift = uAir.z;
+      float loose = pow(smoothstep(0.1, 1.0, t), 1.2), folds = smoothstep(0.1, 0.45, t);
+      // The printed back stays calm; the sides and the hem carry the wind.
+      float lively = max(smoothstep(0.16, 0.4, abs(s - 0.5)), smoothstep(0.8, 1.0, t) * 0.6);
+      float wave = sin(t * 5.0 - wind * 3.0 + s * 2.4) * 0.16 + sin(t * 9.0 - wind * 5.1 - s * 6.0) * 0.07;
+      float ridge = sin(s * 7.0 + 1.2);
+      float fold = (0.5 - pow(abs(sin(s * 10.5 + sin(s * 9.0) * 0.8 + t * 1.6 + sin(t * 4.0 - wind) * 0.35)), 0.7))
+        * 0.24 * (0.35 + 0.65 * ridge * ridge) * (1.0 - 0.6 * smoothstep(0.72, ${glslFloat(RIB)}, t))
+        + sin(s * 13.0 - t * 6.0 - wind * 0.7) * 0.04;
+      float outward = loose * wave * (0.3 + 0.9 * lively) * (1.0 + gust * 0.7) + folds * fold * (0.12 + 0.88 * lively);
+      float up = loose * (sin(wind * 1.3 - t * 3.0) * 0.1 + sin(s * 4.0 - wind * 1.9) * 0.09 + lift * 0.4);
+      vec3 p = rest + away * outward;
+      p.x += rest.x * loose * gust * 0.12 + loose * sin(wind * 1.6 - t * 2.0) * 0.1;
+      p.y += up;
+      return p * ${glslFloat(k)};
+    }`;
+  const bodyMotion = {
+    name: 'hoodie-body', uniforms: shared,
+    glsl: `attribute vec2 grid;${bodyGlsl}
+    void moveVertex(inout vec3 p, inout vec3 n) {
+      ivec2 c = ivec2(grid), last = ivec2(${S}, ${T});
+      p = bodyPoint(c);
+      vec3 across = bodyPoint(min(c + ivec2(1, 0), last)) - bodyPoint(max(c - ivec2(1, 0), ivec2(0)));
+      vec3 down = bodyPoint(min(c + ivec2(0, 1), last)) - bodyPoint(max(c - ivec2(0, 1), ivec2(0)));
+      n = normalize(cross(down, across));
+    }`,
+  };
 
   // Hood, down: stands at the neck, folds over a rim and hangs as a pouch on the back.
   const HOOD = [[0, 0], [0.02, 0.1], [0.08, 0.15], [0.17, 0.1], [0.23, -0.04], [0.23, -0.2], [0.18, -0.34], [0.06, -0.34]];
@@ -135,15 +163,16 @@ export function hoodie({ height, print, hood: hoodState }) {
   ].map((o) => ({
     ...o,
     centres: Array.from({ length: ALONG + 1 }, () => new THREE.Vector3()),
+    spine: floatTexture(new Float32Array(3 * (ALONG + 1) * 4), 3, ALONG + 1),
     geometry: sheet(AROUND, ALONG, (u, v) => ({ p: [0, 0, 0], hatch: [u * 1.05, v * LENGTH], tone: v > CUFF ? 0.53 : 0 })),
   }));
 
-  const n = new THREE.Vector3(), tangent = new THREE.Vector3(), across = new THREE.Vector3(), q = new THREE.Vector3();
-  function poseSleeve({ geometry, column, side, phase, rise, centres }, { wind, gust, lift }) {
-    const p = geometry.attributes.position;
-    const anchor = (Math.round(0.2 * T) * (S + 1) + column) * 3;
-    // Start inside the body, just under the shoulder seam.
-    centres[0].set(moved[anchor] - side * 0.27 * k, moved[anchor + 1] - 0.09 * k, moved[anchor + 2] - 0.2 * k);
+  sleeves.forEach(({ geometry }) => addGrid(geometry, AROUND, ALONG));
+
+  // Only the line through the middle of each sleeve is worked out here, because every point depends on
+  // the one before it. The graphics card wraps the cloth round it.
+  const n = new THREE.Vector3(), tangent = new THREE.Vector3(), across = new THREE.Vector3();
+  function poseSleeve({ side, phase, rise, centres, spine }, { wind, gust, lift }) {
     for (let j = 1; j <= ALONG; j++) {
       const v = j / ALONG, loose = smoothstep(v, 0.12, 0.6);
       // Leaves the shoulder like an arm would, then turns into the wind towards the viewer.
@@ -155,34 +184,52 @@ export function hoodie({ height, print, hood: hoodState }) {
       centres[j].copy(centres[j - 1]).addScaledVector(tangent, (LENGTH / ALONG) * k);
     }
     n.set(0, 0, 1);
-    for (let j = 0, i = 0; j <= ALONG; j++) {
-      const v = j / ALONG;
+    const data = spine.image.data;
+    for (let j = 0; j <= ALONG; j++) {
       tangent.subVectors(centres[Math.min(j + 1, ALONG)], centres[Math.max(j - 1, 0)]).normalize();
       n.addScaledVector(tangent, -n.dot(tangent)).normalize(); // carried along, so the tube never twists
       across.crossVectors(tangent, n);
-      const cuff = v > CUFF;
-      const radius = lerp(0.235, 0.158, smoothstep(v, 0.08, 0.42)) + 0.02 * smoothstep(v, 0.5, CUFF) - (cuff ? 0.045 : 0);
-      for (let c = 0; c <= AROUND; c++, i++) {
-        const a = (c / AROUND) * Math.PI * 2;
-        const crease = cuff ? 1 : 1 + smoothstep(v, 0.15, 0.35)
-          * (Math.sin(v * 26 + Math.cos(a) * 2.4 - wind * 1.5) * 0.06 + Math.sin(v * 12 - Math.cos(a + phase) * 3 + phase) * 0.07);
-        q.copy(centres[j]).addScaledVector(n, Math.cos(a) * radius * crease * 0.88 * k).addScaledVector(across, Math.sin(a) * radius * crease * k);
-        p.setXYZ(i, q.x, q.y, q.z);
-      }
+      centres[j].toArray(data, j * 12);
+      n.toArray(data, j * 12 + 4);
+      across.toArray(data, j * 12 + 8);
     }
-    p.needsUpdate = true;
-    updateNormals(geometry);
+    spine.needsUpdate = true;
   }
+  const sleeveMotion = ({ column, side, phase, spine }) => ({
+    name: 'hoodie-sleeve',
+    uniforms: { ...shared, uSpine: { value: spine }, uSleeve: { value: new THREE.Vector3(column, side, phase) } },
+    glsl: `attribute vec2 grid;${bodyGlsl}
+    uniform highp sampler2D uSpine;
+    uniform vec3 uSleeve; // column of the shoulder it grows from, side, phase
+    vec3 sleevePoint(int column, int row) {
+      float v = float(row) / ${ALONG}.0, a = float(column) / ${AROUND}.0 * 6.28318530718, phase = uSleeve.z;
+      float cuff = v > ${glslFloat(CUFF)} ? 1.0 : 0.0;
+      float radius = mix(0.235, 0.158, smoothstep(0.08, 0.42, v)) + 0.02 * smoothstep(0.5, ${glslFloat(CUFF)}, v) - cuff * 0.045;
+      float crease = 1.0 + (1.0 - cuff) * smoothstep(0.15, 0.35, v)
+        * (sin(v * 26.0 + cos(a) * 2.4 - uAir.x * 1.5) * 0.06 + sin(v * 12.0 - cos(a + phase) * 3.0 + phase) * 0.07);
+      return texelFetch(uSpine, ivec2(0, row), 0).xyz
+        + (texelFetch(uSpine, ivec2(1, row), 0).xyz * cos(a) * 0.88 + texelFetch(uSpine, ivec2(2, row), 0).xyz * sin(a)) * radius * crease * ${glslFloat(k)};
+    }
+    void moveVertex(inout vec3 p, inout vec3 n) {
+      ivec2 c = ivec2(grid);
+      // Starts inside the body, just under the shoulder seam.
+      vec3 start = bodyPoint(ivec2(int(uSleeve.x), ${Math.round(0.2 * T)})) - vec3(uSleeve.y * 0.27, 0.09, 0.2) * ${glslFloat(k)};
+      p = start + sleevePoint(c.x, c.y);
+      vec3 around = sleevePoint(c.x + 1, c.y) - sleevePoint(c.x - 1, c.y);
+      vec3 along = sleevePoint(c.x, min(c.y + 1, ${ALONG})) - sleevePoint(c.x, max(c.y - 1, 0));
+      n = normalize(cross(around, along));
+    }`,
+  });
 
   const update = (state) => {
-    pose(state);
+    air.value.set(state.wind % WIND_LOOP, state.gust, state.lift);
     sleeves.forEach((sleeve) => poseSleeve(sleeve, state));
   };
   update({ wind: 0, gust: 0, lift: 0 });
 
   return [
-    { geometry: body, doubleSided: true, update },
+    { geometry: body, doubleSided: true, motion: bodyMotion, update },
     { geometry: hoodState === 'up' ? raised() : hood, doubleSided: true },
-    ...sleeves.map(({ geometry }) => ({ geometry, doubleSided: true, hollow: true })),
+    ...sleeves.map((sleeve) => ({ geometry: sleeve.geometry, motion: sleeveMotion(sleeve), doubleSided: true, hollow: true })),
   ];
 }

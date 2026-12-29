@@ -29,15 +29,23 @@ Always on: slow rock rotation, diagonal particles, wind in the hoodie, mouse par
 - The ink look comes from a shader, NOT from textures. Models stay plain and untextured.
   One exception: the print on the back of the hoodie.
 - The scene may look like the reference for now. It gets moved away from it later, step by step.
-- Black, white and grey only for now. Colour comes last, and only a little of it, as in the reference.
+- Only a little colour. So far just the stone; character, sky, stars and end section stay black, white and grey.
 - If you disagree, or want to change or add something that was not asked for, stop and ask first.
 - Stack: Vite + Three.js with a hand-written damped scroll value (no GSAP or Lenis). Versions are pinned.
 
 ## Current scene (generated stand-ins)
+- Sky: near-black with plain white stars, no planets, no glow, no twinkling (`stars` in `config.js`). Drawn in the outline
+  pass (`ink/pipeline.js`), infinitely far away: stars turn with the camera but do not move with it. Dark pieces get a
+  pale outline where they stand in front of the sky.
+- Stone colours, set by the user: `STONE` (pillars, ring, rocks) and `PAVING` (steps, floor, ground) in `config.js`, each a
+  flat `color` and a flat `shade` with a hard edge. The shade reuses the hatching's darkness value and starts just before
+  the hatching. No gradients, textures, stains or cracks. Ink lines keep their colour. The title is pale (`colors.title`) so it reads on the dark sky.
 - Three thick weathered pillars each side of a wide gap, one curved row only, carrying a broken stone ring.
-- Steps with dense short dashes, down to a front ground whose face follows `reference/detail-4.jpg`: broad worn
+- A round platform under the pillars, on the ring's circle, that ends behind them in open sky. Its curved steps with dense
+  short dashes lead down to the entity in the middle, on a front ground whose face follows `reference/detail-4.jpg`: broad worn
   blocks with a stepped lip, even unbroken vertical lines that bend with the relief, a few black hollows low down,
-  long tapers into solid black, then a black band above the torn edge. The face uses `steady` (material.js): its
+  long tapers into solid black. The platform is thin (`GROUND_HEIGHT`, 1.25 units) with a rough lower edge and a plain black
+  underside; below it is a dark gap, then the torn edge, so the end section reads as lying below the platform. The face uses `steady` (material.js): its
   lines are set by the `tone` attribute alone, not by light, because lighting made it blotchy.
 - Chiselled rocks in the air (these replaced the books) and thin black and white slivers as particles.
 - The entity, centred, seen from behind, long-legged and about 5.8 units tall (`entity-reference.png` was the
@@ -93,10 +101,16 @@ Tuning panel (add `?debug` to the URL): line spacing, thickness, wobble, outline
 and a "copy settings" button that outputs values for `config.js`.
 
 ## Performance
-- About 235k triangles in the scene. Do not add detail smaller than a pixel; check with the counter in `?debug`.
+- About 192k triangles in the scene. Do not add detail smaller than a pixel; check with the counter in `?debug`.
 - `src/quality.js`: caps the number of rendered pixels, then lowers the render size when frames are slow and raises it again later
   (`size` in `?debug`). `?quality=full` switches that off, for screenshots and measuring.
-- Shadows are redrawn every 2nd frame or less. Cloth and hair are worked out only while on screen. Nothing is
+- Weak devices (guessed from graphics chip, memory and cores) start at 67% size with shadows every 4th frame.
+  `?quality=low` shows that version on any computer.
+- Hoodie, sleeves and hair are moved by the graphics card: a part's `motion` holds the GLSL (`moveVertex`), used for both
+  the picture and the shadow. JavaScript only works out the middle line of each sleeve. Wind speeds in those
+  formulas must be multiples of 0.1 (`WIND_LOOP` in `geometry.js`).
+- All shaders are prepared before the first picture (`main.js`), so nothing freezes when the entity comes into view.
+- Shadows are redrawn every 2nd frame or less. Cloth and hair move only while on screen. Nothing is
   drawn once the end section covers the screen, or with reduced motion while nothing changes.
 - Head and neck are not modelled, because hair or hood always cover them.
 - Touch devices: half the particles, smaller shadow map. Narrow screens: wider view, title scaled to fit.

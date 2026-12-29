@@ -59,22 +59,13 @@ export function sheet(nu, nv, at, flip = false) {
 export const LEG = 0.5;
 export const FIGURE_HEIGHT = 3.4 + LEG;
 
-// Same result as geometry.computeVertexNormals(), but fast enough to run on moving cloth every frame.
-export function updateNormals(geometry) {
-  const p = geometry.attributes.position.array, n = geometry.attributes.normal.array, index = geometry.index.array;
-  n.fill(0);
-  for (let i = 0; i < index.length; i += 3) {
-    const a = index[i] * 3, b = index[i + 1] * 3, c = index[i + 2] * 3;
-    const ux = p[c] - p[b], uy = p[c + 1] - p[b + 1], uz = p[c + 2] - p[b + 2];
-    const vx = p[a] - p[b], vy = p[a + 1] - p[b + 1], vz = p[a + 2] - p[b + 2];
-    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
-    n[a] += x; n[a + 1] += y; n[a + 2] += z;
-    n[b] += x; n[b + 1] += y; n[b + 2] += z;
-    n[c] += x; n[c + 1] += y; n[c + 2] += z;
-  }
-  for (let i = 0; i < n.length; i += 3) {
-    const length = Math.hypot(n[i], n[i + 1], n[i + 2]) || 1;
-    n[i] /= length; n[i + 1] /= length; n[i + 2] /= length;
-  }
-  geometry.attributes.normal.needsUpdate = true;
+// Helpers for pieces that the graphics card moves (`motion` in standins.js).
+// Every wind speed in the formulas is a multiple of 0.1, so all waves repeat after this much wind.
+// Wrapping there keeps the numbers small, which phones need for accurate sines.
+export const WIND_LOOP = Math.PI * 20;
+export const glslFloat = (n) => n.toFixed(6);
+export function floatTexture(data, width, height) {
+  const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.FloatType);
+  texture.needsUpdate = true;
+  return texture;
 }
