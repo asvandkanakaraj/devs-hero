@@ -104,7 +104,7 @@ async function start() {
     scene.add(poster.mesh);
     return { founder, size, poster, letters: [], group: new THREE.Group(), home: new THREE.Vector3(), scale: 1, since: null, colour: 0, wave: 0, shake: 0, stamped: 0, pose: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } };
   });
-  scene.add(...founders.map(({ group }) => group));
+  if (founders.length) scene.add(...founders.map(({ group }) => group));
 
   // --- layout ---
   const view = { aspect: 1, height: 1, step: 1, parts: partsFor(2, about.founders.length) };
