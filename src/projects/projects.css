@@ -10,8 +10,6 @@
 /* Where a link to #projects lands. */
 #projects { position: absolute; top: 0; }
 .is-held #projects { top: 150vh; }
-/* Where the section's last screen begins. */
-#projects-end { position: absolute; bottom: 100vh; }
 
 .projects-scene { display: none; }
 .has-scene .projects-scene { display: block; position: absolute; top: 0; left: 0; width: 100%; height: 100vh; pointer-events: none; }

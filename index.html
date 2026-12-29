@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/src/works/works.css" />
   <link rel="stylesheet" href="/src/gallery/gallery.css" />
   <link rel="stylesheet" href="/src/projects/projects.css" />
+  <link rel="stylesheet" href="/src/media/media.css" />
 </head>
 <body>
   <canvas id="scene" aria-hidden="true"></canvas>
@@ -53,9 +54,30 @@
     <!-- Projects. Lies still under the Designs wall while that is torn away. Built by src/projects/index.js, all text comes from src/content/projects.js. -->
     <div id="projects-hold">
       <div id="projects"></div>
-      <div id="projects-end"></div>
       <div class="projects-torn"></div>
     </div>
+
+    <!-- Media. Painted over the last screen of Projects. All text comes from src/content/media.js. -->
+    <section id="media-hold" aria-labelledby="media-title">
+      <div id="projects-end"></div>
+      <div id="media"></div>
+      <div class="media-torn"></div>
+      <div class="media-stage">
+        <video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>
+        <canvas aria-hidden="true"></canvas>
+        <h2 class="media-title" id="media-title"></h2>
+        <div class="media-paper">
+          <svg class="media-scrap" aria-hidden="true"><path /><path /></svg>
+          <p></p>
+          <div></div>
+        </div>
+        <p class="media-quote"></p>
+        <button class="media-pause" type="button">
+          <svg viewBox="0 0 16 18" fill="currentColor" aria-hidden="true"><path d="M1 1.4 5.6.8l.3 16.4-4.6.4zM10 .9l4.7.4-.4 16.3-4.5-.5z" /></svg>
+          <svg viewBox="0 0 16 18" fill="currentColor" aria-hidden="true"><path d="M1.3.6 15.4 9.3 1 17.5z" /></svg>
+        </button>
+      </div>
+    </section>
   </main>
 
   <output id="debug" hidden></output>
@@ -63,5 +85,6 @@
   <script type="module" src="/src/works/index.js"></script>
   <script type="module" src="/src/about/index.js"></script>
   <script type="module" src="/src/projects/index.js"></script>
+  <script type="module" src="/src/media/index.js"></script>
 </body>
 </html>

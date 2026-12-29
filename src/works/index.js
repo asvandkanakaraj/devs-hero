@@ -131,10 +131,12 @@ async function start() {
   // The page gets longer or shorter with the window, so scroll back to the same moment.
   // `shown` is the last place the visitor chose.
   let trackHeight = track.offsetHeight, shown = scrollProgress();
+  // Also while this section is off screen and not drawn. Past its end the place belongs to the sections below.
+  addEventListener('scroll', () => { if (!covered && track.offsetHeight === trackHeight) shown = scrollProgress(); }, { passive: true });
   const keepPlace = () => {
     if (covered || !track.offsetHeight || track.offsetHeight === trackHeight) return;
     trackHeight = track.offsetHeight;
-    if (!still && shown > PAINT_START) scrollTo({ top: scrollY + track.getBoundingClientRect().top + toShare(shown) * (trackHeight - innerHeight), behavior: 'instant' });
+    if (!still && shown > PAINT_START && shown < TEAR_END) scrollTo({ top: scrollY + track.getBoundingClientRect().top + toShare(shown) * (trackHeight - innerHeight), behavior: 'instant' });
   };
   addEventListener('resize', () => { resize(); keepPlace(); });
   resize();

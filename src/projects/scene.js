@@ -104,7 +104,7 @@ export function createScene({ section, canvas, context, header, number, cards },
   const frame = (now) => {
     const elapsed = now - last, dt = Math.min(elapsed / 1000, 0.1);
     last = now;
-    if (!section.offsetHeight) return; // the designs page has taken this page's place
+    if (!section.offsetHeight || section.classList.contains('is-covered')) return; // the designs page has taken this page's place, or Media lies on top
     const target = torn();
     tear = damp(tear, target, config.camera.damping, dt);
     // Still hidden under the wall.

@@ -34,6 +34,27 @@ if (inScene) {
   }, { rootMargin: '200% 0px' }).observe(hold);
 }
 
+// The sections above get longer or shorter with the window: the card on screen stays where it was.
+if (inScene) {
+  let seen = null, length = root.scrollHeight;
+  const media = document.querySelector('#media-hold');
+  const remember = () => {
+    const here = !opened && section.offsetHeight && torn() === 1 && media.getBoundingClientRect().top > 0;
+    const card = here && cards.find(({ element }) => element.getBoundingClientRect().bottom > 0);
+    seen = card ? { card, at: card.element.getBoundingClientRect().top / innerHeight } : null;
+  };
+  addEventListener('scroll', remember, { passive: true });
+  addEventListener('resize', () => {
+    if (root.scrollHeight === length) return; // only the address bar of a phone
+    length = root.scrollHeight;
+    if (!seen || opened) return;
+    // Media holds this section's end in place, so where a card belongs is measured from Media's own start.
+    const fromEnd = hold.getBoundingClientRect().bottom - seen.card.element.getBoundingClientRect().top;
+    const end = media.getBoundingClientRect().top - parseFloat(getComputedStyle(media).marginTop);
+    scrollTo({ top: scrollY + end - fromEnd - seen.at * innerHeight, behavior: 'instant' });
+  });
+}
+
 // --- the page with all projects ---
 const home = { title: document.title, path: location.pathname }, pagePath = new URL(projects.all.href, location.href).pathname;
 let busy = false, toEnd = false;
