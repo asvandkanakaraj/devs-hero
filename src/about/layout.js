@@ -33,77 +33,68 @@ export function position(progress, parts) {
 }
 
 // --- mission photos ---
-// area: share of the screen one photo covers. ring: how far from the text it likes to be. z: depth in the scene.
+// They fall while the visitor scrolls, in columns beside the text. area: share of the screen one photo covers.
+// z: depth in the scene.
 export const RANKS = {
-  lead: { area: 0.078, ring: 0, z: 0.8 },
-  support: { area: 0.034, ring: 0.1, z: -1.2 },
-  small: { area: 0.0135, ring: 0.24, z: -4 },
+  lead: { area: 0.072, z: 0.8 },
+  support: { area: 0.04, z: -0.6 },
+  small: { area: 0.02, z: -2 },
 };
 const rankOf = (photo, i) => photo.rank ?? (i < 3 ? 'lead' : i < 8 ? 'support' : 'small');
+const AIR = 0.09; // least space between two photos of a column
+const EDGE = 0.03; // and beside the text and the edges of the screen
 
-const overlap = (a, b, gap = 0) => {
-  const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) + gap;
-  const h = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) + gap;
-  return w > 0 && h > 0 ? w * h : 0;
-};
-
-// Every photo takes the best free place, the important ones first. text = the boxes to keep clear, the first
-// of them being the text the photos are arranged around.
-export function scatter(photos, aspect, text) {
-  const [anchor] = text;
-  const centre = { x: anchor.x + anchor.width / 2, y: anchor.y + anchor.height / 2 };
-  const order = photos.map((photo, i) => ({ photo, i, rank: rankOf(photo, i) }))
-    .sort((a, b) => RANKS[b.rank].area - RANKS[a.rank].area || a.i - b.i);
-  const placed = [], result = [];
-  // Weight on the left and right, above and below the text, to keep the whole thing balanced.
-  const pull = { x: 0, y: 0 };
-
-  for (const { photo, i, rank } of order) {
-    const { area, ring } = RANKS[rank];
-    const ratio = photo.width / photo.height, size = area * aspect;
-    let width = Math.sqrt(size * ratio), height = width / ratio;
-    const shrink = Math.min(1, (aspect * 0.8) / width, 0.62 / height);
-    width *= shrink; height *= shrink;
-    const reach = rank === 'lead' ? 0.02 : 0.22; // how much of it the screen edge may cut off
-    let best = null;
-    const columns = 56, rows = 36;
-    // On a crowded screen a photo gets smaller until there is a free place for it.
-    for (let tries = 0; tries < 12 && !(best?.blocked < 1e-9); tries++) {
-    if (tries) { width *= 0.86; height *= 0.86; }
-    best = null;
-    for (let c = 0; c <= columns; c++) for (let r = 0; r <= rows; r++) {
-      const x = -width * reach + ((aspect - width * (1 - 2 * reach)) * c) / columns;
-      const y = -height * reach + ((1 - height * (1 - 2 * reach)) * r) / rows;
-      const box = { x, y, width, height };
-      let cost = hash(i * 97 + c, r) * 0.03, blocked = 0;
-      for (const t of text) blocked += overlap(box, t, 0.035);
-      for (const p of placed) {
-        cost += overlap(box, p, 0.03) * 60; // some air between them
-        if (overlap(box, p) / Math.min(width * height, p.width * p.height) > 0.06) blocked += 0.01;
-      }
-      // Not in a row with its equals.
-      for (const p of placed) if (p.rank === rank) cost += Math.max(0, 0.09 - Math.abs(p.y + p.height / 2 - y - height / 2)) * 3;
-      cost += blocked * 4000;
-      // Distance from the edge of the text to the photo.
-      const dx = Math.max(anchor.x - (x + width), x - (anchor.x + anchor.width), 0);
-      const dy = Math.max(anchor.y - (y + height), y - (anchor.y + anchor.height), 0);
-      cost += Math.abs(Math.hypot(dx, dy) - ring - 0.04) * (rank === 'lead' ? 2.2 : 1.2);
-      if (rank === 'lead') {
-        // Lines up with an edge of the text.
-        const lines = [y - anchor.y, y + height - anchor.y - anchor.height, x - anchor.x, x + width - anchor.x - anchor.width];
-        cost += Math.min(...lines.map(Math.abs), 0.12) * 2.5;
-      }
-      const cx = (x + width / 2 - centre.x) / aspect, cy = y + height / 2 - centre.y;
-      cost += (Math.abs(pull.x + cx * size) + Math.abs(pull.y + cy * size) * 0.7) * (9 / aspect);
-      if (!best || cost < best.cost) best = { cost, blocked, x, y, cx, cy };
-    }
-    }
-    pull.x += best.cx * size; pull.y += best.cy * size;
-    const box = { x: best.x, y: best.y, width, height, rank };
-    placed.push(box);
-    result[i] = box;
+// Gives every photo its column. text = the box to keep clear. Each column is a loop: a photo that has left at the
+// bottom comes in again at the top, but only after it is out of sight.
+export function columns(photos, aspect, text) {
+  const left = text.x - EDGE * 2, right = aspect - text.x - text.width - EDGE * 2;
+  // Without room beside the text (phones) two columns fill the screen and the photos pass behind the text.
+  const beside = Math.min(left, right) > 0.3;
+  const lanes = beside
+    ? [{ x: EDGE, width: left }, { x: text.x + text.width + EDGE, width: right }]
+    : [{ x: EDGE, width: aspect / 2 - EDGE * 1.5 }, { x: aspect / 2 + EDGE / 2, width: aspect / 2 - EDGE * 1.5 }];
+  lanes.forEach((lane) => Object.assign(lane, { list: [], sum: 0 }));
+  const sized = photos.map((photo, i) => {
+    const rank = rankOf(photo, i), ratio = photo.width / photo.height;
+    const width = Math.sqrt(RANKS[rank].area * aspect * ratio);
+    return { i, rank, ratio, width, height: width / ratio };
+  });
+  // The large ones first, each to the column with less in it.
+  for (const photo of [...sized].sort((a, b) => b.width * b.height - a.width * a.height || a.i - b.i)) {
+    const lane = lanes[0].sum <= lanes[1].sum ? lanes[0] : lanes[1];
+    const shrink = Math.min(1, lane.width / photo.width, (beside ? 0.6 : 0.24) / photo.height);
+    photo.width *= shrink; photo.height *= shrink;
+    lane.list.push(photo);
+    lane.sum += photo.height;
   }
+  const result = [];
+  lanes.forEach((lane, l) => {
+    const { list, sum } = lane, tallest = Math.max(0, ...list.map((p) => p.height));
+    const loop = Math.max(sum + list.length * AIR, 1.3 + tallest), air = (loop - sum) / Math.max(list.length, 1);
+    let y = l * 0.23;
+    list.sort((a, b) => hash(a.i, 11) - hash(b.i, 11)).forEach(({ i, rank, width, height }) => {
+      result[i] = { rank, width, height, x: lane.x + (lane.width - width) * hash(i, 12), start: y, loop, above: tallest + 0.06, beside, pace: l ? 1.14 : 1 };
+      y += height + air;
+    });
+  });
   return result;
+}
+
+// Top edge of a photo after `screens` of scrolling: from just above the screen to below it, over and over.
+const SPEED = 0.58;
+export function fallen(spot, screens) {
+  const way = spot.start + screens * SPEED * spot.pace;
+  return way - Math.floor(way / spot.loop) * spot.loop - spot.above;
+}
+// 0 in the middle of the screen, where a photo lies flat, 1 at the top and bottom edge, where it tumbles.
+export const tumble = (middle) => smooth(clamp((Math.abs(middle - 0.5) - 0.16) / 0.5, 0, 1));
+// How much of a photo is left as it passes behind the text: `above` counts down on the way in, `below` up on the way out.
+// The ragged edge runs ahead of the count, so the last part only appears once the photo is well clear of the text.
+const shownOf = (share, height) => (share < 1 ? 0.6 * Math.max(share, 0) : Math.min(1, 0.6 + (0.4 * (share - 1) * height) / 0.07));
+export function passing({ height }, y, text) {
+  const top = text.y - EDGE, bottom = text.y + text.height + EDGE;
+  if (y + height / 2 < (top + bottom) / 2) return { above: shownOf((top - y) / height, height), below: 1 };
+  return { above: 1, below: shownOf((y + height - bottom) / height, height) };
 }
 
 // --- founders ---

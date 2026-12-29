@@ -14,7 +14,8 @@
 #end.is-scene { height: 100vh; overflow: hidden; }
 .about-scene { display: none; }
 .is-scene .about-scene { display: block; position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; }
-.is-scene h2 { position: absolute; left: 4vw; top: 4.2vh; z-index: 1; }
+/* Above the text, out of the way of the falling photos. */
+.is-scene h2 { position: absolute; left: 30vw; top: 16vh; z-index: 1; }
 .is-scene .about-mission { position: absolute; left: 30vw; top: 25vh; width: 41vw; font-size: clamp(1.5rem, min(4.1vw, 7.9vh), 6rem); }
 .is-scene .about-founder { position: absolute; width: 18vw; visibility: hidden; }
 .is-scene .about-founder:nth-child(1) { left: 4vw; top: 41vh; }
@@ -35,6 +36,7 @@
 .about-mission .reveal-words > b > span { padding: 0 0.04em 0.18em; margin: 0 -0.04em -0.18em; }
 
 @media (max-aspect-ratio: 1/1) {
+  .is-scene h2 { left: 7vw; top: 31vh; }
   .is-scene .about-mission { left: 7vw; top: 36vh; width: 86vw; font-size: clamp(1.4rem, min(7.4vw, 4vh), 3.4rem); }
   .is-scene .about-founder:nth-child(n) { left: 7vw; right: auto; top: 66vh; width: 86vw; }
   .is-scene .about-founder p { font-size: 1rem; }

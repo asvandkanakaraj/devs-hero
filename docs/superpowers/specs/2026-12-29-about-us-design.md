@@ -3,6 +3,9 @@
 Replaces the placeholder "Return by high water" section between the hero and Featured works.
 
 > Update: the founders part is switched off for now, a new design for it comes later. The section is the mission alone.
+>
+> Update: the photos no longer stand still round the text. They fall in two columns beside it while the visitor scrolls;
+> where this document describes fixed places for them, `CLAUDE.md` and `src/about/layout.js` are right.
 
 ## Why
 Visitors have just met the club's mood in the hero. This section says who is behind it: what the club is for,

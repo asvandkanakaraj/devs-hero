@@ -1,31 +1,48 @@
 // The maths behind About us: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { founderStage, partsFor, position, scatter } from '../src/about/layout.js';
+import { columns, fallen, founderStage, partsFor, passing, position, tumble } from '../src/about/layout.js';
 
 const shapes = [[960, 540], [540, 960], [640, 640], [960, 1228], [960, 640], [960, 540], [960, 400], [960, 640], [960, 1440], [960, 380], [300, 900], [500, 500], [800, 600], [600, 800]];
 const photos = (n) => shapes.slice(0, n).map(([width, height]) => ({ width, height }));
-const text = (aspect) => (aspect > 1
-  ? [{ x: aspect * 0.3, y: 0.28, width: aspect * 0.4, height: 0.42 }, { x: 0, y: 0, width: aspect * 0.2, height: 0.13 }]
-  : [{ x: 0.06 * aspect, y: 0.33, width: 0.88 * aspect, height: 0.34 }, { x: 0, y: 0, width: aspect * 0.5, height: 0.1 }]);
-const inter = (a, b) => Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+const text = (aspect) => (aspect > 1 ? { x: aspect * 0.3, y: 0.16, width: aspect * 0.41, height: 0.6 } : { x: 0.07 * aspect, y: 0.31, width: 0.86 * aspect, height: 0.36 });
 
-test('photos of any shape keep their proportions, clear of the text and of each other', () => {
-  for (const aspect of [2, 16 / 9, 1.33, 0.46]) for (const n of [5, 10, 14]) {
-    const list = photos(n), t = text(aspect), places = scatter(list, aspect, t);
-    places.forEach((a, i) => {
+test('photos of any shape keep their proportions and stay whole beside the text', () => {
+  for (const aspect of [2, 16 / 9, 1.33, 0.46]) for (const n of [1, 5, 10, 14]) {
+    const list = photos(n), t = text(aspect);
+    columns(list, aspect, t).forEach((a, i) => {
       assert.ok(Math.abs(a.width / a.height - list[i].width / list[i].height) < 1e-9);
-      t.forEach((box) => assert.equal(inter(a, box), 0, `aspect ${aspect}, ${n} photos: photo ${i} touches the text`));
-      places.slice(0, i).forEach((b) => assert.ok(inter(a, b) <= 0.1 * Math.min(a.width * a.height, b.width * b.height), `aspect ${aspect}, ${n}: ${i} covers another`));
+      assert.ok(a.x >= 0 && a.x + a.width <= aspect, 'cut off at the side');
+      if (a.beside) assert.ok(a.x + a.width < t.x || a.x > t.x + t.width, `aspect ${aspect}: photo ${i} touches the text`);
     });
   }
+  assert.ok(columns(photos(10), 2, text(2))[0].beside && !columns(photos(10), 0.46, text(0.46))[0].beside);
 });
-test('the scatter is the same every time, and lead photos are the biggest', () => {
-  const a = scatter(photos(14), 2, text(2));
-  assert.deepEqual(a, scatter(photos(14), 2, text(2)));
-  const area = (rank) => a.filter((p) => p.rank === rank).map((p) => p.width * p.height);
-  assert.ok(Math.min(...area('lead')) > Math.max(...area('support')));
-  assert.ok(Math.min(...area('support')) > Math.max(...area('small')));
+test('photos fall without overlapping, and only jump back up while out of sight', () => {
+  for (const aspect of [2, 1.33, 0.46]) for (const n of [2, 5, 10, 14]) {
+    const spots = columns(photos(n), aspect, text(aspect));
+    for (let s = 0; s < 6; s += 0.01) {
+      const now = spots.map((p) => fallen(p, s));
+      spots.forEach((p, i) => {
+        const next = fallen(p, s + 0.01);
+        if (next < now[i]) assert.ok(now[i] > 1 && next + p.height < 0, `photo ${i} jumps in sight`);
+        spots.slice(0, i).forEach((q, k) => { if (q.pace === p.pace) assert.ok(now[i] + p.height <= now[k] || now[k] + q.height <= now[i], `${i} overlaps ${k}`); });
+      });
+    }
+  }
+});
+test('there are photos on both sides at any moment', () => {
+  const spots = columns(photos(10), 2, text(2));
+  for (let s = 0; s < 4; s += 0.02) for (const side of [1, 1.14]) assert.ok(spots.some((p) => p.pace === side && fallen(p, s) < 0.8 && fallen(p, s) + p.height > 0.2));
+});
+test('a photo lies flat in the middle, and is hidden while it is behind the text', () => {
+  assert.equal(tumble(0.5), 0);
+  assert.equal(tumble(1.2), 1);
+  const t = text(0.46), photo = { height: 0.2 };
+  assert.deepEqual(passing(photo, -0.02, t), { above: 1, below: 1 });
+  assert.equal(passing(photo, t.y, t).above, 0);
+  assert.equal(passing(photo, t.y + t.height - 0.2, t).below, 0);
+  assert.equal(passing(photo, 0.85, t).below, 1);
 });
 test('the scroll rests on every part and never goes backwards', () => {
   for (const aspect of [2, 0.5]) {

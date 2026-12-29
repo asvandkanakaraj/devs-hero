@@ -52,11 +52,22 @@ const checks = [
     await at(page, 0.1);
     await shown(page, '.about-mission');
     await page.waitForTimeout(1500);
-    const rest = await page.screenshot();
-    await page.mouse.move(1250, 350);
-    await page.waitForTimeout(1200);
+    // Ink and paper are grey, so any real colour comes from a photo that is touched.
+    const coloured = async () => page.evaluate(async (data) => {
+      const image = Object.assign(new Image(), { src: `data:image/png;base64,${data}` });
+      await image.decode();
+      const c = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d');
+      c.drawImage(image, 0, 0);
+      const { data: d } = c.getImageData(0, 0, image.width, image.height);
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) > 24) n++;
+      return n;
+    }, (await page.screenshot()).toString('base64'));
+    const still = await coloured();
+    let touched = 0;
+    for (const y of [260, 420]) { await page.mouse.move(1250, y); await page.waitForTimeout(1200); touched = Math.max(touched, await coloured()); }
     await shot(page, 'hover');
-    report('a touched photo turns to colour', !rest.equals(await page.screenshot()));
+    report('a touched photo turns to colour', still < 200 && touched > 3000, `${still} -> ${touched}`);
     // Featured works lies over the section long before it is painted, and must let the pointer through.
     const reached = [];
     for (const k of [0.05, 0.3, 0.5, 0.68, 0.9]) {

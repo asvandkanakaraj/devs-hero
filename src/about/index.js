@@ -10,11 +10,11 @@ import { createPosters } from '../posters/poster.js';
 import { createQuality, isTouch } from '../quality.js';
 import { letters as splitLetters, words } from '../gallery/reveal.js';
 import { CAMERA_Z, FOV } from '../works/layout.js';
-import { RANKS, founderStage, hash, partsFor, position, scatter } from './layout.js';
+import { RANKS, columns, fallen, founderStage, hash, partsFor, passing, position, tumble } from './layout.js';
 import { buildLetters, measure } from './type.js';
 
 // Small extras. The section is complete without them; `?effects=off` shows that.
-//   weight     photos swing to rest when the glide stops
+//   weight     photos swing when the scrolling starts and stops
 //   draught    the neighbours of a touched photo stir
 //   stamp      roles land crooked, like a rubber stamp, and shake the portrait
 //   looseType  the big letters tip as the pointer passes
@@ -62,7 +62,8 @@ const scroll = () => {
   const screen = track.offsetHeight / 5; // the hero's last screen of scrolling is the tear
   const length = hold.offsetHeight - section.offsetHeight - screen;
   const past = scrollY - track.offsetHeight;
-  return { tear: clamp(past / screen + 1, 0, 1), progress: clamp(past / length, 0, 1), length };
+  // screens: how far it has gone since the hero began to tear, for the falling photos.
+  return { tear: clamp(past / screen + 1, 0, 1), progress: clamp(past / length, 0, 1), length, screens: clamp(past / screen + 1, 0, 6) };
 };
 
 async function start() {
@@ -95,7 +96,7 @@ async function start() {
     const size = sheet(image), poster = posters.create({ image, title: image.alt }, i + 40, { ...size, field: colors.accent });
     poster.load();
     scene.add(poster.mesh);
-    return { image, size, poster, home: new THREE.Vector3(), scale: 1, colour: 0, wave: 0, held: false, swing: 0, speed: 0, radius: 1, pose: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } };
+    return { image, size, poster, home: new THREE.Vector3(), scale: 1, colour: 0, wave: 0, swing: 0, speed: 0, radius: 1, brought: 0, seen: 1, pose: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } };
   });
   const founders = about.founders.map((founder, i) => {
     const size = sheet(founder.portrait);
@@ -109,6 +110,8 @@ async function start() {
   // --- layout ---
   const view = { aspect: 1, height: 1, step: 1, parts: partsFor(2, about.founders.length) };
   const tall = (z) => 2 * (CAMERA_Z - z) * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+  // Both texts together: the box the photos keep clear of.
+  let clear = { x: 0, y: 0, width: 0, height: 0 };
   const place = (u, v, z) => new THREE.Vector3((u - view.aspect / 2) * tall(z), (0.5 - v) * tall(z), z);
   const partOf = (i) => (view.parts.length > 2 ? i + 1 : 1);
   const resize = () => {
@@ -120,12 +123,11 @@ async function start() {
     pipeline.resize();
     Object.assign(view, { height, parts: partsFor(view.aspect, about.founders.length), step: tall(0) * view.aspect * 1.12 });
     const box = (e) => ({ x: e.offsetLeft / height, y: e.offsetTop / height, width: e.offsetWidth / height, height: e.offsetHeight / height });
-    scatter(about.photos, view.aspect, [box(mission), box(heading)]).forEach((spot, i) => {
-      const photo = photos[i], { z } = RANKS[spot.rank];
-      photo.rank = spot.rank;
-      photo.home.copy(place(spot.x + spot.width / 2, spot.y + spot.height / 2, z + hash(i, 4) * 0.5));
-      photo.scale = (spot.height * tall(z)) / photo.size.height;
-      photo.radius = (Math.hypot(spot.width, spot.height) * tall(z)) / 2;
+    const words = box(mission), title = box(heading);
+    clear = { x: words.x, y: Math.min(words.y, title.y), width: words.width, height: words.y + words.height - Math.min(words.y, title.y) };
+    columns(about.photos, view.aspect, clear).forEach((spot, i) => {
+      const photo = photos[i], z = RANKS[spot.rank].z + hash(i, 4) * 0.5;
+      Object.assign(photo, { spot, rank: spot.rank, z, scale: (spot.height * tall(z)) / photo.size.height, radius: (Math.hypot(spot.width, spot.height) * tall(z)) / 2 });
     });
     founders.forEach((entry, i) => {
       const { portrait, letters, size, tooLong, tail } = founderStage(entry.founder, i, view.aspect, measure);
@@ -163,7 +165,8 @@ async function start() {
   });
   const back = new THREE.Quaternion(), from = new THREE.Vector3(), way = new THREE.Vector3();
   // Where the pointer meets a sheet, in the sheet's own units, or null.
-  const meets = ({ pose, size }) => {
+  const meets = ({ pose, size, seen = 1 }) => {
+    if (seen < 0.3) return null;
     back.copy(pose.quaternion).invert();
     from.copy(ray.ray.origin).sub(pose.position).applyQuaternion(back);
     way.copy(ray.ray.direction).applyQuaternion(back);
@@ -180,7 +183,7 @@ async function start() {
 
   // --- every frame ---
   const now0 = scroll();
-  let { tear, progress } = now0, last = performance.now(), time = 0, count = 0, before = 0, drawn = false;
+  let { tear, progress, screens } = now0, last = performance.now(), time = 0, count = 0, before = 0, dropped = screens, drawn = false;
   const euler = new THREE.Euler();
   const frame = (now) => {
     const elapsed = now - last, dt = Math.min(elapsed / 1000, 0.1);
@@ -189,6 +192,7 @@ async function start() {
     const target = scroll();
     tear = damp(tear, target.tear, config.camera.damping, dt);
     progress = damp(progress, target.progress, config.camera.damping, dt);
+    screens = damp(screens, target.screens, config.camera.damping, dt);
     // Still hidden under the hero, or already painted over.
     const hidden = tear < 0.02 || worksStage.classList.contains('is-painted');
     if (hidden && drawn) return;
@@ -205,6 +209,8 @@ async function start() {
     const at = position(progress, view.parts);
     const x = at * view.step, moved = dt ? (x - before) / dt : 0;
     before = x;
+    const rush = dt ? (screens - dropped) / dt : 0; // screens per second
+    dropped = screens;
     camera.position.set(x, 0, CAMERA_Z);
     particles.update({ time });
 
@@ -223,31 +229,46 @@ async function start() {
     const heldPhoto = focused >= 0 ? photos[focused] : photos.includes(touched?.entry) ? touched.entry : null;
 
     photos.forEach((photo, i) => {
-      const { pose, home, rank } = photo;
+      const { pose, home, rank, spot, z } = photo;
       const held = photo === heldPhoto, near = rank === 'lead' ? 0 : rank === 'support' ? 1 : 2;
-      photo.poster.mesh.visible = at < 0.98;
       photo.colour = damp(photo.colour, +held, held ? 3.2 : 2, dt);
       let stir = held ? 0.7 : 0;
       if (!held && heldPhoto && extra('draught')) stir = 0.2 * clamp(1.6 - home.distanceTo(heldPhoto.home) / (heldPhoto.radius + photo.radius + 0.5), 0, 1);
       photo.wave = damp(photo.wave, stir, held ? 4 : 2, dt);
 
-      // Arriving under the hero's tear: the nearest are there first.
-      const arrived = smoothstep(tear, 0.25, 0.78 + near * 0.1);
-      // Leaving: the wind takes the small ones first.
+      // The keyboard can choose a photo that is out of sight: it is brought to the middle.
+      photo.brought = damp(photo.brought, +(focused === i), 4, dt);
+      const y = THREE.MathUtils.lerp(fallen(spot, screens), Math.max(0.5 - spot.height / 2, 0), photo.brought);
+      const loose = tumble(y + spot.height / 2) * (1 - photo.brought);
+      const { above, below } = spot.beside ? { above: 1, below: 1 } : passing(spot, y, clear);
+      photo.seen = Math.max(photo.brought, Math.min(above, below));
+      home.copy(place(spot.x + spot.width / 2, y + spot.height / 2, z));
+      // Leaving sideways, when there are founders: the wind takes the small ones first.
       const gone = smoothstep(at, 0.1 - near * 0.045, 0.85 - near * 0.12);
+      photo.poster.mesh.visible = at < 0.98 && photo.seen > 0.01 && y < 1.15 && y + spot.height > -0.15;
       pose.position.copy(home);
-      pose.position.x += (1 - arrived) * (5 + near * 3) - gone * (3 + near * 4 + hash(i, 6) * 3);
+      pose.position.x += Math.sin(time * 0.45 + i * 2.3) * 0.07 + loose * (hash(i, 9) - 0.5) * 0.5 - gone * (3 + near * 4 + hash(i, 6) * 3);
       pose.position.y += Math.sin(time * 0.5 + i * 1.9) * 0.09 + gone * (hash(i, 7) - 0.3) * 3;
-      pose.position.z += held ? 0.35 * photo.colour : 0;
+      pose.position.z += 0.35 * photo.colour;
 
       // A pendulum pushed by the change of speed; small photos are lighter and settle sooner.
-      const stiff = 38 + near * 34, push = extra('weight') ? clamp(moved, -30, 30) * 0.07 : 0;
+      const stiff = 38 + near * 34, push = extra('weight') ? clamp(moved, -30, 30) * 0.07 + clamp(rush, -2, 2) * (hash(i, 10) < 0.5 ? -1.1 : 1.1) : 0;
       photo.speed += ((push - photo.swing) * stiff - photo.speed * (4.4 + near * 1.6)) * Math.min(dt, 0.033);
       photo.swing += photo.speed * Math.min(dt, 0.033);
-      const tilt = (hash(i, 1) - 0.5) * 0.07 + Math.sin(time * 0.4 + i) * 0.012 + photo.swing * 0.06;
-      pose.quaternion.setFromEuler(euler.set((hash(i, 2) - 0.5) * 0.1, (hash(i, 3) - 0.5) * 0.16 + gone * 0.9, tilt + gone * (hash(i, 8) - 0.5) * 1.4));
+      // It comes in turned one way and goes out turned the other, like a sheet rocking in the air.
+      const half = Math.sign(y + spot.height / 2 - 0.5) * loose;
+      const tilt = (hash(i, 1) - 0.5) * 0.09 + Math.sin(time * 0.4 + i) * 0.02 + photo.swing * 0.06 + half * (hash(i, 14) - 0.5) * 1.5;
+      pose.quaternion.setFromEuler(euler.set(
+        (hash(i, 2) - 0.5) * 0.12 + half * (0.5 + hash(i, 15) * 0.4),
+        (hash(i, 3) - 0.5) * 0.16 + half * (hash(i, 16) - 0.5) * 1.6 + gone * 0.9,
+        tilt + gone * (hash(i, 8) - 0.5) * 1.4,
+      ));
       pose.scale = photo.scale;
-      Object.assign(pose, { bend: 0.12 + gone * 1.3, flutter: 0.25 + gone * 1.5, colour: photo.colour, tone: 1, wave: photo.wave < 0.002 ? 0 : photo.wave, pale: near === 2 ? 0.34 * (1 - photo.colour) : 0, time });
+      Object.assign(pose, {
+        bend: 0.12 + loose * (hash(i, 17) < 0.5 ? -0.8 : 0.8) + gone * 1.3, flutter: 0.25 + loose * 0.7 + gone * 1.5, colour: photo.colour, tone: 1,
+        wave: photo.wave < 0.002 ? 0 : photo.wave, pale: near === 2 ? 0.34 * (1 - photo.colour) : 0,
+        printed: Math.max(above, photo.brought), unveil: Math.max(below, photo.brought), time,
+      });
       photo.poster.show(pose);
     });
 
