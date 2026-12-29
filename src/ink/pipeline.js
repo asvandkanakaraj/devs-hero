@@ -23,7 +23,7 @@ export function createPipeline(renderer, { background, paper, supersample }) {
       tColor: { value: target.textures[0] }, tNormal: { value: target.textures[1] },
       uTexel: texel, uBackground: { value: new THREE.Color(background) },
       uOutline: ink.uOutline, uPx: ink.uPx, uInk: ink.uInk, uGrey: ink.uGrey,
-      uPaper: { value: new THREE.Color(paper) },
+      uPaper: { value: new THREE.Color(paper) }, uClear: { value: false },
     },
     vertexShader,
     fragmentShader: /* glsl */ `
@@ -33,7 +33,7 @@ export function createPipeline(renderer, { background, paper, supersample }) {
       uniform vec2 uTexel;
       uniform vec3 uBackground, uInk, uPaper;
       uniform float uOutline, uPx;
-      uniform bool uGrey;
+      uniform bool uGrey, uClear;
 
       // 1/depth is a straight ramp across any flat surface, so its second difference
       // is zero on floors and only jumps where one thing ends in front of another.
@@ -71,6 +71,8 @@ export function createPipeline(renderer, { background, paper, supersample }) {
         vec2 line = max(max(edge(c, kind, vec2(r.x, 0.0)), edge(c, kind, vec2(0.0, r.y))), max(edge(c, kind, r * 0.7), edge(c, kind, vec2(r.x, -r.y) * 0.7)));
         if (!uGrey && uOutline > 0.0) colour = mix(mix(colour, uPaper, line.y), uInk, line.x);
         outColor = vec4(inkEncode(colour), 1.0);
+        // See-through sky: only its outlines are drawn.
+        if (uClear && scene.a == 0.0) outColor = vec4(inkEncode(uInk) * line.x, line.x);
       }`,
   }));
 
@@ -94,6 +96,8 @@ export function createPipeline(renderer, { background, paper, supersample }) {
   renderer.setClearColor(0x000000, 0); // alpha 0 and 1/depth 0 both mean "sky"
   const size = new THREE.Vector2();
   return {
+    // true = whatever is behind the canvas shows where nothing is drawn.
+    setClear(clear) { outline.material.uniforms.uClear.value = clear; },
     resize() {
       renderer.getDrawingBufferSize(size);
       const factor = supersample(size.x, size.y);
@@ -101,9 +105,9 @@ export function createPipeline(renderer, { background, paper, supersample }) {
       target.setSize(w, h);
       inked.setSize(w, h);
       texel.value.set(1 / w, 1 / h);
-      ink.uPx.value = h / 800;
     },
     render(scene, camera) {
+      ink.uPx.value = target.height / 800; // shared by all scenes on the page, which can differ in size
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
       renderer.setRenderTarget(inked);
