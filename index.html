@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>The Drowned Library</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <p id="no-webgl" hidden>This page draws its scene with WebGL2, which your browser or device does not have switched on.</p>
+
+  <main>
+    <!-- Empty scroll track: its length sets how long the camera move lasts. -->
+    <section id="track"><h1 class="sr-only"></h1></section>
+
+    <section id="end">
+      <h2>Return by<br />high water</h2>
+      <div class="columns">
+        <article><h3>Borrow</h3><p>Placeholder copy. Take any volume that floats within reach and sign for it at the quay.</p></article>
+        <article><h3>Carry</h3><p>Placeholder copy. A courier leaves with the evening wind and keeps the pages dry.</p></article>
+        <article><h3>Return</h3><p>Placeholder copy. Bring it back before the tide turns and the lower shelves close.</p></article>
+      </div>
+    </section>
+  </main>
+
+  <output id="debug" hidden></output>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

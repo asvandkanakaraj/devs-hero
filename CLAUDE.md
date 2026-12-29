@@ -1,0 +1,103 @@
+# Scroll-driven ink-style 3D prototype
+
+Started as a handoff from a claude.ai chat. The prototype now exists; see "Status" for what is done.
+
+## Goal
+Build a working prototype of a scroll-driven WebGL scene with a hand-inked look, for my own website.
+Get the EFFECT working first with simple stand-in art. I will then redesign each component myself and
+swap them in one at a time. So every art piece must be replaceable on its own.
+
+- Reference for motion and timing only: `reference/*.jpg` (frames from a 19 s, 1880x938 screen recording
+  of santionispirits.com, read left to right, top to bottom). Background article:
+  https://lbbonline.com/news/the-notturno-experience-how-we-built-santioni-spirits-launch
+- Only this one section is wanted, not the site's story, characters or audio.
+- It's okay to copy the artwork, title lettering, logo or text. It's not a typo for "not okay".
+
+## What the effect does
+| Scroll | On screen |
+|---|---|
+| 0-25% | Big title in the 3D scene, rocks tumbling in front of it, top of the stone ring at the bottom edge |
+| 25-50% | Camera descends, title leaves the top, ring and pillars are revealed with real perspective change |
+| 50-75% | Settles behind the entity in the centre; its hoodie keeps flowing even when scrolling stops |
+| 75-90% | Drops past the rough front face of the ground, which sinks into black (torn wipe not built yet) |
+| 90-100% | Flat colour takes over, then a normal HTML section (headline + three columns) |
+
+Always on: slow rock rotation, diagonal particles, wind in the hoodie. Mouse parallax is still to come.
+
+## Decisions made
+- Real-time 3D, not layered images or a video.
+- The ink look comes from a shader, NOT from textures. Models stay plain and untextured.
+  One exception: the print on the back of the hoodie.
+- The scene may look like the reference for now. It gets moved away from it later, step by step.
+- Black, white and grey only for now. Colour comes last, and only a little of it, as in the reference.
+- If you disagree, or want to change or add something that was not asked for, stop and ask first.
+- Stack: Vite + Three.js with a hand-written damped scroll value (no GSAP or Lenis). Versions are pinned.
+
+## Current scene (generated stand-ins)
+- Three thick weathered pillars each side of a wide gap, one curved row only, carrying a broken stone ring.
+- Steps down to a front ground with a rough front face.
+- Chiselled rocks in the air (these replaced the books) and thin black and white slivers as particles.
+- The entity, centred, seen from behind, long-legged and about 5.8 units tall (`entity-reference.png` was the
+  starting point): dark creased trousers, white sneakers with black soles, plain white outlined head and
+  hands, white hair in big layered locks (ink only along lock edges, no hatching), arms hanging. No glow, halo or reaching arm: tried and removed, the look should stay clean.
+- Black hip-length hoodie with white fold lines, a normal-sized hood worn down, draped on the shoulders with
+  the arms out of empty sleeves that grow out of the shoulders and fly with open cuffs. Wind comes through the gap between the pillars
+  straight at the viewer. The back stays calm so the print can be read; hem, sides, sleeves and hair move.
+  `garp-coat.jpg` is the reference for how it flows only, never for the character.
+- One cloth texture for the whole hoodie: solid black with a few loose clusters of white strokes, which also
+  cross the print (`DARK_PIECE` in `ink/material.js`). Keep the strokes sparse.
+- `slots.hoodie.hood`: 'down' (default) or 'up', an alternative without visible hair. `?hood=up` compares.
+- The print is the real hoodie's design: `hoodie-reference.png`, scaled down to `public/hoodie-print.png`,
+  placed with `slots.hoodie.print` in `config.js`.
+- Particles stay diagonal on purpose, even though the wind blows at the viewer.
+- Title ("The Drowned Library") and the end section copy are placeholders from the first version.
+
+## Architecture
+- `src/config.js`: the only file needed for art changes. Colours, title text, camera keyframes, ink
+  and particle settings, and one entry per slot: `pillar, ring, steps, ground, figure, hoodie, debris`, each
+  with `{ model, height, color, positions }`, plus optional `lineColor` (light lines on a dark piece) and `spin`.
+- `src/slots/standins.js` (and `hoodie.js`): one builder per slot, returning a list of parts
+  `{ geometry, ... }`; the options are listed at the top of the file. `slots/index.js` turns them into
+  InstancedMeshes. When `model` is set it should load the GLB, drop its textures, centre it, sit it on y=0
+  and scale it to `height` (not built yet).
+- `src/ink/`: `material.js` hatching, `pipeline.js` outlines + downscale, `uniforms.js` shared values.
+- `src/main.js` scroll, wind and render loop; `cameraPath.js`; `title.js`; `particles.js`; `panel.js`.
+- Fixed full-screen canvas behind a ~500vh scroll section; scroll progress 0-1 drives position and look-at.
+
+## Ink shader
+1. Scene pass to two targets (MRT): (a) colour with hatching, alpha = kind of piece (1 paper, 0.5 dark), (b) view normal + 1/depth (0 = sky).
+2. Hatching in the material: lambert + shadow map -> darkness. Light = bare paper, mid = thin parallel
+   lines, dark = thicker lines, darkest = solid black. Lines over the slot's flat colour.
+3. Hatching is anchored to the object, so it never slides with the camera: a `hatch` attribute where the
+   geometry has one, otherwise triplanar. Line spacing comes from screen-space derivatives and blends
+   between two levels, so density stays even at any distance.
+4. Wobble and break lines with noise.
+5. Outline pass: second difference of 1/depth (zero on any flat surface) + normal differences, fading
+   normal lines with distance. Lines inside dark pieces are drawn pale.
+6. (Not built yet) Torn wipe in the final pass, its edge tied to the HTML end section's position on screen.
+
+Tuning panel (add `?debug` to the URL): line spacing, thickness, wobble, outline width, shadow threshold, plus a grey-model toggle
+and a "copy settings" button that outputs values for `config.js`.
+
+## Also required
+- Portrait phones: refit camera and title. Cap pixel ratio at 1.5 and halve particles on mobile.
+- `prefers-reduced-motion`: no ambient motion. Clear message if WebGL2 is missing.
+- Fabric: subdivided sheet, layered sine waves, still at the shoulders, strongest at the free edge. Scrolling
+  adds a gust.
+
+## Status
+Done: scroll camera, HTML end section, ink shader + tuning panel, pillars, rocks, particles, entity, hoodie with print.
+
+## Order of work
+1. Get the entity and hoodie approved.
+2. Mouse parallax on the camera.
+3. Fix weak spots: simple hands, placeholder title.
+4. Move the design away from the reference, one piece at a time.
+5. Small touches of colour.
+6. Still open from the first plan: torn wipe, GLB slot loading, mobile and performance pass.
+
+After each step, run it in a browser, take screenshots at 0, 25, 50, 75, 90 and 100% scroll, look at
+them, and fix what is wrong before reporting.
+`npm run dev` starts the site, `npm run shots` takes the screenshots, `python scripts/sheet.py` puts them on
+one sheet, `node scripts/motion.mjs` checks ambient motion, scroll motion and reduced motion
+(`python scripts/motion-sheet.py` puts close-ups of the figure on one sheet).
