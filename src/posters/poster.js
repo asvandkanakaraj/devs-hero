@@ -211,7 +211,9 @@ export function createPosters(renderer) {
       shader.vertexShader = shader.vertexShader
         // The back of a pinned poster is bare paper; loose ones show their picture on both sides.
         .replace('void main() {', `${sheetGlsl}\nvarying vec2 vArt;\nvarying float vFace;\nvoid main() {
-          vArt = uv; vFace = abs(normal.z) * (normal.z < -0.5 ? 1.0 - uPinned : 1.0);
+          // The thin sides belong to the edge they sit on, so they vanish together with it.
+          vArt = abs(normal.z) > 0.5 ? uv : position.xy / uSize + 0.5;
+          vFace = abs(normal.z) * (normal.z < -0.5 ? 1.0 - uPinned : 1.0);
           vec3 placed = position, placedNormal = normal;
           placeSheet(placed, placedNormal);`)
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = placedNormal;')
