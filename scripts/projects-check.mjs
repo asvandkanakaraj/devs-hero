@@ -137,6 +137,8 @@ const checks = [
     const page = await open('?quality=full#projects', {}, (p) => p.route('**/src/content/projects.js*', async (route) => {
       const body = await (await route.fetch()).text();
       await route.fulfill({ contentType: 'text/javascript', body: `${body}
+        projects.items.length = 4;
+        projects.featured = 5;
         projects.items.push({ ...projects.items[0], id: 'fifth', name: 'The Extraordinarily Long Project Name', href: '/fifth', description: 'A sentence that does not know when to stop, and so it goes on well past the point where anybody would still call it short.', stack: ['Next.js', 'FastAPI', 'PostgreSQL', 'Redis', 'Kubernetes', 'TypeScript', 'Tailwind CSS'] });` });
     }));
     await shown(page);
