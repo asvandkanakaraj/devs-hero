@@ -29,7 +29,7 @@ Always on: slow rock rotation, diagonal particles, wind in the hoodie, mouse par
 - The ink look comes from a shader, NOT from textures. Models stay plain and untextured.
   One exception: the print on the back of the hoodie.
 - The scene may look like the reference for now. It gets moved away from it later, step by step.
-- Black, white and grey only for now. Colour comes last, and only a little of it, as in the reference.
+- Hero: black, white and grey only for now. Colour comes last, and only a little of it, as in the reference.
 - If you disagree, or want to change or add something that was not asked for, stop and ask first.
 - Stack: Vite + Three.js with a hand-written damped scroll value (no GSAP or Lenis). Versions are pinned.
 
@@ -62,6 +62,25 @@ Always on: slow rock rotation, diagonal particles, wind in the hoodie, mouse par
   placed with `slots.hoodie.print` in `config.js`.
 - Particles stay diagonal on purpose, even though the wind blows at the viewer.
 - Title ("The Drowned Library") and the end section copy are placeholders from the first version.
+
+## Featured works section (after the hero)
+Design: `docs/superpowers/specs/2026-12-29-featured-works-design.md`. Order of chapters: Designs (done), Projects, Media.
+- Scroll: painted in over the hero's last screen, which stays pinned -> title among loose posters -> turning ring -> tilted wall with text and button.
+- Own colours: red, paper, ink, blue as the one accent, set at the top of `src/works/works.css`. Never in the hero.
+- `src/content/works.js`: all text, posters and links. The posters are public domain placeholders.
+- `src/works/layout.js`: where each poster is (timing, ring, wall); pure maths, `npm test` checks it.
+- `src/posters/`: the reusable poster (`poster.js`: bend, wave, breeze, unroll, caption tag) and the wall's shadows,
+  used by the tilted wall and by the designs page.
+- `src/works/wipe.js` the moving torn edge of the transition (`torn.js` is its still version for reduced motion
+  and no WebGL2), `index.js` scroll, hover, render loop and the handover to the designs page.
+- Own canvas and scene, sharing the ink shader. The hero stops drawing while it is covered.
+- Designs page (`gallery/designs/`, design in `docs/superpowers/specs/2026-12-29-designs-page-design.md`): `src/gallery/`,
+  text and posters in `src/content/designs.js` (200 placeholders). From the landing page it opens in place: the
+  wall straightens, and the two pages swap in the document so there is only ever the browser's own scrollbar.
+  Opened directly, the posters blow in. New pages must be added to `vite.config.js`.
+- `node scripts/gallery-check.mjs [url] [0,1,...]` checks the designs page, all of it or some parts.
+- `node scripts/works-shots.mjs` takes screenshots, `node scripts/works-check.mjs` checks hover, back, phone,
+  reduced motion and no WebGL2. Set `BROWSER=/usr/bin/brave` where Chrome is not installed.
 
 ## Architecture
 - `src/config.js`: the only file needed for art changes. Colours, title text, camera keyframes, ink
@@ -110,7 +129,7 @@ and a "copy settings" button that outputs values for `config.js`.
 ## Status
 Done: scroll camera, HTML end section, ink shader + tuning panel, pillars, rocks, particles, entity, hoodie with print (approved),
 hair (approved), torn edge, mouse parallax (`camera.parallax` in `config.js`; mouse only; the camera
-slides far and turns partly back to the entity; the user wants it clearly strong).
+slides far and turns partly back to the entity; the user wants it clearly strong), Featured works opening and Designs.
 
 ## Order of work
 1. Ground face: the user still does not like it, ask what is wrong and rework it.
