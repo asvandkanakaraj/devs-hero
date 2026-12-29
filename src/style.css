@@ -9,29 +9,10 @@ body { margin: 0; color: var(--ink); font-family: system-ui, sans-serif; }
 main { position: relative; }
 #track { height: 500vh; }
 
-#end {
-  position: relative;
-  min-height: 100vh;
-  padding: 14vh 6vw 10vh;
-  background: var(--accent);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 10vh;
-}
+/* About us; the rest of its styles are in about/about.css. */
+#end { position: relative; min-height: 100vh; background: var(--accent); }
 /* Torn paper edge above the section; its outline is cut in tornEdge.js. */
 #torn { position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: clamp(36px, 8vh, 90px); background: inherit; pointer-events: none; }
-#end h2 {
-  margin: 0;
-  text-align: center;
-  text-transform: uppercase;
-  font: 400 clamp(2.6rem, 9vw, 9rem) / 0.98 Gloock, serif;
-}
-.columns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5vw; }
-.columns h3 { margin: 0 0 0.6em; font-size: 1rem; }
-.columns p { margin: 0; max-width: 34ch; line-height: 1.5; }
-@media (max-width: 700px) { .columns { grid-template-columns: 1fr; gap: 2rem; } }
-
 #no-webgl { position: fixed; inset: 0; margin: auto; height: fit-content; max-width: 34ch; text-align: center; }
 #no-webgl[hidden] { display: none; }
 #debug { position: fixed; left: 12px; bottom: 12px; padding: 6px 10px; background: #111; color: #fff; font: 12px/1.4 ui-monospace, monospace; white-space: pre; }
