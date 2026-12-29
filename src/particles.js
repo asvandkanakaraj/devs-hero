@@ -1,7 +1,7 @@
 // Thin torn slivers drifting diagonally. They wrap round the camera, so a small
 // number fills the screen at every scroll position.
 import * as THREE from 'three';
-import { flatMaterial } from './ink/material.js';
+import { encode, flatMaterial } from './ink/material.js';
 import { random } from './slots/geometry.js';
 
 export function buildParticles({ count, speed, length, angle }) {
@@ -41,10 +41,11 @@ export function buildParticles({ count, speed, length, angle }) {
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: /* glsl */ `
+      ${encode}
       in float vBlack;
       layout(location = 0) out vec4 outColor;
       layout(location = 1) out vec4 outNormal;
-      void main() { outColor = vec4(vec3(vBlack > 0.5 ? 0.006 : 0.92), 1.0); outNormal = vec4(0.0); }`,
+      void main() { outColor = vec4(inkEncode(vec3(vBlack > 0.5 ? 0.006 : 0.92)), 1.0); outNormal = vec4(0.0); }`,
   });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;

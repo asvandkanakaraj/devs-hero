@@ -5,6 +5,7 @@ import { chromium } from 'playwright-core';
 const [url = 'http://localhost:5173/', width = 1440, height = 720] = process.argv.slice(2);
 const target = new URL(url);
 target.searchParams.set('debug', '');
+target.searchParams.set('quality', 'full'); // several pages at once would trigger the automatic scaling
 await mkdir('screenshots', { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--ignore-gpu-blocklist'] });
 const shoot = async (points) => {

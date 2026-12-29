@@ -92,6 +92,15 @@ Always on: slow rock rotation, diagonal particles, wind in the hoodie, mouse par
 Tuning panel (add `?debug` to the URL): line spacing, thickness, wobble, outline width, shadow threshold, plus a grey-model toggle
 and a "copy settings" button that outputs values for `config.js`.
 
+## Performance
+- About 235k triangles in the scene. Do not add detail smaller than a pixel; check with the counter in `?debug`.
+- `src/quality.js`: caps the number of rendered pixels, then lowers the render size when frames are slow and raises it again later
+  (`size` in `?debug`). `?quality=full` switches that off, for screenshots and measuring.
+- Shadows are redrawn every 2nd frame or less. Cloth and hair are worked out only while on screen. Nothing is
+  drawn once the end section covers the screen, or with reduced motion while nothing changes.
+- Head and neck are not modelled, because hair or hood always cover them.
+- Touch devices: half the particles, smaller shadow map. Narrow screens: wider view, title scaled to fit.
+
 ## Also required
 - Portrait phones: refit camera and title. Cap pixel ratio at 1.5 and halve particles on mobile.
 - `prefers-reduced-motion`: no ambient motion. Clear message if WebGL2 is missing.
@@ -104,12 +113,11 @@ hair (approved), torn edge, mouse parallax (`camera.parallax` in `config.js`; mo
 slides far and turns partly back to the entity; the user wants it clearly strong).
 
 ## Order of work
-1. Mouse parallax on the camera: built, waiting for approval.
-2. Ground face: the user still does not like it, ask what is wrong and rework it.
-3. Fix weak spots: placeholder title.
-4. Move the design away from the reference, one piece at a time.
-5. Small touches of colour.
-6. Still open from the first plan: GLB slot loading, mobile and performance pass.
+1. Ground face: the user still does not like it, ask what is wrong and rework it.
+2. Fix weak spots: placeholder title.
+3. Move the design away from the reference, one piece at a time.
+4. Small touches of colour.
+5. Still open from the first plan: GLB slot loading. Not tested yet: Safari and real phones.
 
 After each step, run it in a browser, take screenshots at 0, 25, 50, 75, 90 and 100% scroll, look at
 them, and fix what is wrong before reporting.

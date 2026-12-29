@@ -52,6 +52,7 @@ export const config = {
 
   camera: {
     fov: 40,
+    fovPortrait: 58, // narrow phone screens get a wider view
     // Higher = camera catches up with the scrollbar faster.
     damping: 6,
     // Mouse parallax: x and y are how far the camera slides, in world units. `turn` is how much it
@@ -72,7 +73,7 @@ export const config = {
   },
 
   // speed = drift, length = size of the longest slivers, angle in degrees
-  particles: { count: 170, speed: 1.1, length: 0.75, angle: 42 },
+  particles: { count: 170, countTouch: 85, speed: 1.1, length: 0.75, angle: 42 },
 
   // One entry per art piece.
   //   model      null = generated stand-in, or '/models/x.glb' (loading arrives in step 4)

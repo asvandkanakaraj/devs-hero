@@ -4,6 +4,10 @@ import * as THREE from 'three';
 import { config } from '../config.js';
 import { ink } from './uniforms.js';
 
+// Colours are stored as sRGB, which fits in 8 bits per channel without banding in the darks.
+export const encode = /* glsl */ `
+vec3 inkEncode(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }`;
+
 const vertexHead = /* glsl */ `
 attribute float tone;
 #ifdef HAS_HATCH
@@ -55,6 +59,7 @@ varying vec3 vInkPos;
 varying vec3 vInkNormal;
 varying float vSeed;
 
+${encode}
 float inkSteady = 0.0; // 1 = even, unbroken lines set by the piece itself, not by light
 
 float inkHash(vec2 p) {
@@ -133,7 +138,9 @@ const fragmentBody = /* glsl */ `
     dark *= mix(0.84, 1.0, smoothstep(0.0, 0.12, max(off.x, off.y)));
   #endif
 
-  float lines = inkHatch(q, max(unit, 1e-5), dark);
+  // Most of the picture is bare paper, where no line can start: skip the work there.
+  float lines = 0.0;
+  if (dark > uShadow - 0.5 * uBreakup) lines = inkHatch(q, max(unit, 1e-5), dark);
   lines = max(lines, smoothstep(1.12, 1.19, dark)); // the very darkest parts close up completely
   vec3 colour = mix(uBase, uLine, lines);
   if (uGrey) colour = uBase * (0.25 + 0.6 * light);
@@ -162,7 +169,7 @@ const fragmentBody = /* glsl */ `
   #ifdef FINE
     kind = 0.9;
   #endif
-  gl_FragColor = vec4(colour, kind);
+  gl_FragColor = vec4(inkEncode(colour), kind);
   gNormalDepth = vec4(normal, 1.0 / vViewPosition.z);
 }
 `;

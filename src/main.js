@@ -5,8 +5,8 @@ import { buildSlots } from './slots/index.js';
 import { buildTitle } from './title.js';
 import { buildParticles } from './particles.js';
 import { createPipeline } from './ink/pipeline.js';
-import { buildPanel } from './panel.js';
 import { tearEdge } from './tornEdge.js';
+import { createQuality, isTouch } from './quality.js';
 import { createParallax } from './parallax.js';
 import { createCameraPath } from './cameraPath.js';
 
@@ -26,7 +26,8 @@ const scrollProgress = () => THREE.MathUtils.clamp(window.scrollY / end.offsetTo
 
 async function start() {
   const context = canvas.getContext('webgl2', { antialias: false });
-  if (!context) {
+  // Half float targets carry the depth for the outlines. Nearly every WebGL2 device has them.
+  if (!context?.getExtension('EXT_color_buffer_float') && !context?.getExtension('EXT_color_buffer_half_float')) {
     canvas.hidden = true;
     document.querySelector('#no-webgl').hidden = false;
     return;
@@ -35,6 +36,7 @@ async function start() {
   const renderer = new THREE.WebGLRenderer({ canvas, context });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false; // redrawn every few frames, see below
 
   const scene = new THREE.Scene();
 
@@ -43,7 +45,8 @@ async function start() {
   sun.position.set(-20, 40, 52);
   sun.target.position.set(0, 8, -8);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(4096, 4096);
+  const shadowSize = isTouch ? 2048 : 4096;
+  sun.shadow.mapSize.set(shadowSize, shadowSize);
   Object.assign(sun.shadow.camera, { left: -36, right: 36, top: 30, bottom: -30, near: 1, far: 130 });
   sun.shadow.normalBias = 0.05;
   scene.add(sun, sun.target);
@@ -52,32 +55,51 @@ async function start() {
   config.slots.hoodie.hood = new URLSearchParams(location.search).get('hood') ?? config.slots.hoodie.hood;
   config.slots.figure.hair = config.slots.hoodie.hood !== 'up';
   const slots = buildSlots(config);
-  const particles = buildParticles(config.particles);
+  const particles = buildParticles({ ...config.particles, count: isTouch ? config.particles.countTouch : config.particles.count });
   scene.add(...slots.groups, particles.mesh);
-  scene.add(await buildTitle(config.title, config.colors.ink));
+  const title = await buildTitle(config.title, config.colors.ink);
+  scene.add(title);
 
   const camera = new THREE.PerspectiveCamera(config.camera.fov, 1, 0.1, 900);
   const moveCamera = createCameraPath(config.camera.keyframes);
   const parallax = createParallax(config.camera.parallax, reducedMotion);
 
+  const quality = createQuality(() => {
+    pipeline.resize();
+    const wanted = quality.scale < 0.9 ? 2048 : shadowSize;
+    if (sun.shadow.mapSize.x !== wanted) {
+      sun.shadow.mapSize.set(wanted, wanted);
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+    }
+    dirty = true;
+  });
   const pipeline = createPipeline(renderer, {
     background: config.colors.background,
     paper: config.slots.figure.lineColor,
-    supersample: config.ink.supersample,
+    supersample: (w, h) => quality.supersample(w, h, config.ink.supersample),
   });
+  let dirty = true; // something changed that must be drawn even when nothing moves
   const resize = () => {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     camera.aspect = canvas.clientWidth / canvas.clientHeight;
+    // On narrow screens the view widens and the title shrinks to fit between the edges.
+    const narrow = THREE.MathUtils.clamp((1.25 - camera.aspect) / 0.75, 0, 1);
+    camera.fov = THREE.MathUtils.lerp(config.camera.fov, config.camera.fovPortrait, narrow);
     camera.updateProjectionMatrix();
+    const [first] = config.camera.keyframes, room = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect * (first.position[2] - title.position.z);
+    title.scale.setScalar(Math.min(1, (room * 0.92) / config.title.width));
+    dirty = true;
     pipeline.resize();
   };
   window.addEventListener('resize', resize);
+  canvas.addEventListener('webglcontextrestored', resize); // the browser may take the GPU away and give it back
   resize();
 
   // Add ?debug to the URL to see the numbers to use in config.camera.keyframes.
   const showDebug = new URLSearchParams(location.search).has('debug');
   debug.hidden = !showDebug;
-  if (showDebug) buildPanel();
+  if (showDebug) import('./panel.js').then(({ buildPanel }) => buildPanel());
   renderer.info.autoReset = false;
 
   let progress = scrollProgress();
@@ -85,12 +107,20 @@ async function start() {
   let frameTime = 16;
   // time drives rocks and particles; wind runs faster during a gust from scrolling.
   const motion = { time: 0, wind: 0, gust: 0, lift: 0 };
+  const frustum = new THREE.Frustum(), view = new THREE.Matrix4();
+  let frame = 0;
   renderer.setAnimationLoop((now) => {
-    const dt = Math.min((now - last) / 1000, 0.1);
+    const elapsed = now - last;
+    const dt = Math.min(elapsed / 1000, 0.1);
     last = now;
     const target = scrollProgress();
     const before = progress;
     progress = reducedMotion.matches ? target : THREE.MathUtils.damp(progress, target, config.camera.damping, dt);
+    // The end section covers the whole screen, or nothing moves and nothing changed: skip the work.
+    const covered = window.scrollY >= end.offsetTop - 1 && progress > 0.999;
+    const still = reducedMotion.matches && progress === before && !dirty;
+    if ((covered || still) && !showDebug) return;
+    quality.frame(elapsed);
     moveCamera(camera, progress);
     parallax(camera, progress, dt);
     if (!reducedMotion.matches && dt > 0) {
@@ -100,15 +130,22 @@ async function start() {
       motion.gust = Math.abs(motion.lift);
       motion.time += dt;
       motion.wind += dt * (1 + motion.gust * 1.2);
-      slots.update(motion);
+      camera.updateMatrixWorld();
+      frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      slots.update(motion, frustum);
       particles.update(motion);
+    } else if (reducedMotion.matches) {
+      slots.groups.forEach((group) => { group.visible = true; });
     }
     renderer.info.reset();
+    // Shadows move slowly, so they do not need every frame.
+    if (dirty || (!reducedMotion.matches && frame++ % quality.shadowEvery === 0)) renderer.shadowMap.needsUpdate = true;
+    dirty = false;
     pipeline.render(scene, camera);
     if (showDebug) {
       frameTime += (dt * 1000 - frameTime) * 0.05;
       debug.textContent = `scroll ${(progress * 100).toFixed(1)}%  camera ${camera.position.toArray().map((v) => v.toFixed(1)).join(', ')}\n`
-        + `${renderer.info.render.calls} draws  ${(renderer.info.render.triangles / 1000).toFixed(0)}k triangles  ${frameTime.toFixed(1)} ms/frame`;
+        + `${renderer.info.render.calls} draws  ${(renderer.info.render.triangles / 1000).toFixed(0)}k triangles  ${frameTime.toFixed(1)} ms/frame  size ${Math.round(quality.scale * 100)}%`;
     }
   });
 }

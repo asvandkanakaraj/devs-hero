@@ -22,6 +22,7 @@ export function buildSlots(config) {
     group.name = name;
     const places = slot.positions.map(placement);
     const parts = standins[name](slot);
+    let animate = null;
     const variants = 1 + Math.max(...parts.map((p) => p.variant ?? 0));
 
     for (const part of parts) {
@@ -39,13 +40,22 @@ export function buildSlots(config) {
       place(0);
       mesh.computeBoundingSphere();
       mesh.frustumCulled = !part.update && !part.hollow;
-      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.castShadow = !part.noShadow;
+      mesh.receiveShadow = true;
       if (slot.spin) updates.push(({ time }) => place(time));
-      if (part.update) updates.push(part.update);
+      if (part.update) animate = part.update;
       group.add(mesh);
+    }
+    if (animate) {
+      // Moving cloth and hair are worked out only while they, or their shadow, can be on screen.
+      const sphere = new THREE.Sphere(places[0].position.clone().setY(places[0].position.y + slot.height / 2), slot.height * 1.1);
+      updates.push((state, frustum) => {
+        group.visible = !frustum || frustum.intersectsSphere(sphere);
+        if (group.visible) animate(state);
+      });
     }
     return group;
   });
 
-  return { groups, update: (state) => updates.forEach((f) => f(state)) };
+  return { groups, update: (state, frustum) => updates.forEach((f) => f(state, frustum)) };
 }

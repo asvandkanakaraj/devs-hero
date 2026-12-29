@@ -6,6 +6,7 @@
 //   variant       with several variants, positions take turns using them
 //   pale, flat    pale part of a dark piece; flat = no hatching
 //   seamless      dark part without pale lines where its own pieces meet
+//   noShadow      casts no shadow (it still receives them)
 //   doubleSided, hollow (inside is solid black), update(state) for animation
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -17,7 +18,7 @@ function pillar({ height }) {
   const parts = [];
   for (let variant = 0; variant < 4; variant++) {
     const seed = variant * 17.3;
-    const shaft = sheet(48, 52, (u, v) => {
+    const shaft = sheet(48, 34, (u, v) => {
       const a = u * Math.PI * 2;
       const y = lerp(1.5, height - 1.7, v);
       const cx = Math.cos(a), cz = Math.sin(a);
@@ -73,17 +74,17 @@ function ring({ height, radius }) {
     return [Math.sin(a) * r, y, -Math.cos(a) * r];
   };
   const arc = (u) => (u * 2 - 1) * span * inner;
-  const N = 620;
+  const N = 440;
   return [
-    { geometry: sheet(N, 44, (u, v) => {
+    { geometry: sheet(N, 32, (u, v) => {
       const s = arc(u), y = v * topAt(s);
       return { p: point(u, face(s, y), y), hatch: [s, y] };
     }), tone: 0.3 },
-    { geometry: sheet(N, 8, (u, v) => {
+    { geometry: sheet(N, 5, (u, v) => {
       const s = arc(u), y = topAt(s);
       return { p: point(u, lerp(face(s, y), outer, v), y + noise(s, v * 6) * 0.12 * Math.min(1, v * 8)), hatch: [s, v * 8] };
     }) },
-    { geometry: sheet(N, 6, (u, v) => {
+    { geometry: sheet(N, 2, (u, v) => {
       const s = arc(u);
       return { p: point(u, lerp(outer, face(s, 0), v), 0), hatch: [s, v * 8] };
     }), tone: 0.5 },
@@ -101,14 +102,14 @@ function steps({ height }) {
   }
   return [
     { geometry: mergeGeometries(blocks) },
-    { geometry: mergeGeometries(risers), tone: 0.56 },
+    { geometry: mergeGeometries(risers), tone: 0.56, noShadow: true },
   ];
 }
 
 // Front ground: runs forward over the top, bends at the lip, then down the rough face. The face is
 // drawn with even, unbroken lines (`steady`) that swell and run together into solid black.
 function ground({ height }) {
-  const W = 64, D = 10, topRows = 12, faceRows = 130;
+  const W = 64, D = 10, topRows = 8, faceRows = 62;
   // Broad worn blocks side by side: each has its own depth and height, with a crevice in between.
   const rand = random(23), blocks = [];
   for (let x = -W / 2 - 2; x < W / 2 + 6; x += 1.6 + rand() * 2.6) blocks.push({ x, out: (rand() - 0.5) * 0.9, drop: rand() ** 1.5 * 0.34, slope: (rand() - 0.5) * 0.08, deep: rand() });
@@ -120,7 +121,7 @@ function ground({ height }) {
     const gap = Math.min(x - a.x + 0.15, Math.abs(b.x - 0.15 - x)); // distance to the nearest crevice
     return { out: mix('out'), drop: mix('drop') + (x - a.x) * a.slope * (1 - t), gap, deep: x - a.x < b.x - x ? a.deep : b.deep };
   };
-  const geometry = sheet(760, topRows + faceRows, (u, v, k, row) => {
+  const geometry = sheet(480, topRows + faceRows, (u, v, k, row) => {
     const s = u * 2 - 1, x = Math.sign(s) * Math.abs(s) ** 1.6 * (W / 2); // more detail in the middle
     const block = blockAt(x);
     const lip = Math.max(0, block.drop) + noise(x * 1.3, 74) * 0.05, edge = block.out + noise(x * 0.8, 9) * 0.2;
@@ -128,7 +129,8 @@ function ground({ height }) {
       const t = row / topRows;
       return { p: [x, height - t ** 8 * lip, -D / 2 + t * D + t ** 6 * edge], hatch: [x, t * D] };
     }
-    const y = ((row - topRows) / faceRows) ** 1.8 * height;
+    // Close rows where lines are drawn; the solid black below needs only a few.
+    const t = (row - topRows) / faceRows, y = t < 0.9 ? (t / 0.9) ** 1.3 * 3.2 : lerp(3.2, height, (t - 0.9) / 0.1);
     const relief = noise(x * 0.7, y * 0.5, 20) * 0.7 + noise(x * 1.9, y * 0.9, 50) * 0.22;
     const grow = smoothstep(y, 0, 0.7);
     // The lines keep their spacing and bend sideways with the relief.
@@ -143,7 +145,7 @@ function ground({ height }) {
       tone: 0.655 - worn * 0.12 + (crevice + hollow) * 0.45 + smoothstep(sink, 1.25, 2.1) * 0.7,
     };
   }, true);
-  return [{ geometry, steady: true }];
+  return [{ geometry, steady: true, noShadow: true }];
 }
 
 // The entity, seen from behind: dark clothes, plain white head and hands, white hair.
@@ -157,10 +159,7 @@ function figure({ height, hair: showHair = true }) {
     [[0.01, 1.4], [0.33, 1.42], [0.34, 1.75], [0.4, 2.05], [0.48, 2.3], [0.45, 2.45], [0.28, 2.58], [0.13, 2.66]]
       .map(([x, y]) => new THREE.Vector2(x, up(y))), 32).scale(1, 1, 0.58);
   const clothes = [torso], shoes = [], tabs = [];
-  const skin = [
-    new THREE.SphereGeometry(0.25, 32, 24).scale(0.88, 1.16, 1).translate(...HEAD),
-    limb([0, up(2.55), 0], [0, up(2.9), 0], 0.11, 0.1),
-  ];
+  const skin = []; // the hair, or the raised hood, covers head and neck completely
   for (const side of [-1, 1]) {
     const step = side * 0.04; // one foot slightly ahead
     clothes.push(trouserLeg(side, step));
@@ -207,7 +206,7 @@ function plain(geometry) {
 // Relaxed trouser leg, slightly bent, with creases behind the knee and bunching over the shoe.
 function trouserLeg(side, step) {
   const top = 1.52 + LEG, bottom = 0.29;
-  return sheet(36, 80, (u, v) => {
+  return sheet(30, 56, (u, v) => {
     const a = u * Math.PI * 2, y = lerp(top, bottom, v);
     const knee = Math.exp(-(((v - 0.5) / 0.09) ** 2)), ankle = smoothstep(v, 0.78, 0.95);
     const x = side * lerp(0.15, 0.25, v ** 0.9), z = step * v - Math.sin(v * Math.PI) * 0.05 * (side > 0 ? 1.5 : 0.7);
@@ -220,7 +219,7 @@ function trouserLeg(side, step) {
 
 // Chunky sneaker, toe pointing away from the viewer.
 function shoe() {
-  const loft = (at) => sheet(32, 26, (u, v) => {
+  const loft = (at) => sheet(24, 20, (u, v) => {
     const a = u * Math.PI * 2, z = lerp(0.18, -0.38, v);
     const round = Math.sqrt(Math.max(0, 1 - Math.abs(v * 2 - 1) ** 5));
     const [x, y] = at(Math.cos(a), Math.sin(a), v, round);
@@ -246,9 +245,9 @@ function hair([hx, hy, hz], k) {
   // Modelled blowing towards -x, then mirrored here so it blows to the right on screen.
   const world = ([x, y, z]) => [hx - x, hy + 0.02 + y, hz + z];
   const parts = [
-    sheet(40, 16, (u, v) => ({ p: world(onHead(v * 1.7, u * Math.PI * 2, 0.285)), hatch: [0, 0] }), true),
+    sheet(28, 10, (u, v) => ({ p: world(onHead(v * 1.7, u * Math.PI * 2, 0.285)), hatch: [0, 0] }), true),
     // Solid hair under the locks, narrowing down into the hood.
-    sheet(40, 10, (u, v) => {
+    sheet(28, 8, (u, v) => {
       const a = lerp(...TURNS, u), r = lerp(0.284, 0.18, smoothstep(v, 0.2, 0.95));
       return { p: world([Math.cos(a) * r * 0.94, lerp(0.03, -0.46, v), Math.sin(a) * r]), hatch: [0, 0] };
     }, true),
@@ -262,7 +261,7 @@ function hair([hx, hy, hz], k) {
   // `fan` gathers its root towards the knot, `blow` is how far the tip is carried.
   const lock = ({ turn, from, to, width, r, blow, sweep, calm, fan = 0 }) => {
     const inked = rand() < 0.5 ? 1 : -1; // ink on one edge only keeps the lines thin
-    parts.push(sheet(8, 16, (u, v) => {
+    parts.push(sheet(6, 12, (u, v) => {
       const across = u * 2 - 1, d = lerp(from, to, v);
       const a = lerp(turn, BACK, fan * (1 - smoothstep(v, 0, 0.6))) + sweep * v ** 1.5;
       const drop = Math.max(0, d - 1.4) * 0.3;
@@ -317,7 +316,7 @@ function hair([hx, hy, hz], k) {
       onHood(turn + drift * 0.4, 0.08, 0.165), onHood(turn + drift * 0.8, lerp(0.1, 0.17, length), lerp(0.16, 0.12, length)),
       onHood(turn + drift * 1.3, lerp(0.12, 0.235, length), lerp(0.14, -0.02, length)),
     ].map((q) => new THREE.Vector3(...q)));
-    parts.push(sheet(6, 22, (u, v) => {
+    parts.push(sheet(5, 14, (u, v) => {
       const across = u * 2 - 1, { x, y, z } = path.getPoint(v), w = across * width * Math.min(1, 0.5 + v) * (1 - v ** 3);
       return { p: world([x - Math.sin(turn) * w, y, z + Math.cos(turn) * w + (1 - across * across) * 0.006]), hatch: [across * 0.1, v * 0.4], tone: v > 0.15 && across * inked > 0.55 ? 1 : 0 };
     }));
@@ -328,7 +327,7 @@ function hair([hx, hy, hz], k) {
   const knot = new THREE.Vector3(...onHead(KNOT, BACK, 1)).normalize();
   const STRANDS = 10, CELLS = 14;
   const starts = Array.from({ length: STRANDS + 1 }, () => 0.25 + rand() * 0.3);
-  parts.push(sheet(STRANDS * CELLS, 28, (u, v, column) => {
+  parts.push(sheet(STRANDS * CELLS, 20, (u, v, column) => {
     const turn = Math.PI - 0.3 + (Math.PI + 0.6) * u;
     const start = new THREE.Vector3(...onHead(1.3, turn, 1)).normalize();
     const angle = start.angleTo(knot);
@@ -369,7 +368,7 @@ function debris({ height }) {
     const planes = Array.from({ length: 15 }, () => ({
       n: new THREE.Vector3(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1).normalize(), d: 0.58 + rand() * 0.28,
     }));
-    const source = new THREE.IcosahedronGeometry(1, 26);
+    const source = new THREE.IcosahedronGeometry(1, 15);
     source.deleteAttribute('uv');
     source.deleteAttribute('normal');
     const geometry = mergeVertices(source, 1e-4);

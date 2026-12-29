@@ -1,6 +1,7 @@
 // Scene -> colour + normal/depth, then outlines, then a smooth downscale to the canvas.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { encode } from './material.js';
 import { ink } from './uniforms.js';
 
 const vertexShader = /* glsl */ `
@@ -10,6 +11,8 @@ void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 export function createPipeline(renderer, { background, paper, supersample }) {
   const nearest = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
   const target = new THREE.WebGLRenderTarget(1, 1, { count: 2, type: THREE.HalfFloatType, ...nearest });
+  // Colour fits in 8 bits; only normal + 1/depth needs the larger format.
+  target.textures[0].type = THREE.UnsignedByteType;
   const inked = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
   const texel = { value: new THREE.Vector2() };
 
@@ -53,11 +56,12 @@ export function createPipeline(renderer, { background, paper, supersample }) {
 
       float isFine(float kind) { return step(abs(kind - 0.9), 0.04); }
 
-      vec3 toSrgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+      ${encode}
+      vec3 decode(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 
       void main() {
         vec4 scene = texture(tColor, vUv), c = texture(tNormal, vUv);
-        vec3 colour = scene.a > 0.0 ? scene.rgb : uBackground;
+        vec3 colour = scene.a > 0.0 ? decode(scene.rgb) : uBackground;
         vec2 r = uTexel * uOutline * uPx;
         float kind = scene.a;
         // Fine pieces (hair) get a thinner outline, also on the side of whatever is behind them.
@@ -66,7 +70,7 @@ export function createPipeline(renderer, { background, paper, supersample }) {
         r *= mix(1.0, 0.65, fine);
         vec2 line = max(max(edge(c, kind, vec2(r.x, 0.0)), edge(c, kind, vec2(0.0, r.y))), max(edge(c, kind, r * 0.7), edge(c, kind, vec2(r.x, -r.y) * 0.7)));
         if (!uGrey && uOutline > 0.0) colour = mix(mix(colour, uPaper, line.y), uInk, line.x);
-        outColor = vec4(toSrgb(colour), 1.0);
+        outColor = vec4(inkEncode(colour), 1.0);
       }`,
   }));
 
@@ -92,7 +96,8 @@ export function createPipeline(renderer, { background, paper, supersample }) {
   return {
     resize() {
       renderer.getDrawingBufferSize(size);
-      const w = Math.round(size.x * supersample), h = Math.round(size.y * supersample);
+      const factor = supersample(size.x, size.y);
+      const w = Math.round(size.x * factor), h = Math.round(size.y * factor);
       target.setSize(w, h);
       inked.setSize(w, h);
       texel.value.set(1 / w, 1 / h);

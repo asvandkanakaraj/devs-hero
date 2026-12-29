@@ -1,6 +1,6 @@
 // The title: text drawn to a canvas, shown on a plane inside the 3D scene.
 import * as THREE from 'three';
-import { flatMaterial } from './ink/material.js';
+import { encode, flatMaterial } from './ink/material.js';
 
 export async function buildTitle({ lines, sizes, font, width, position }, color) {
   await document.fonts.load(`100px "${font}"`);
@@ -33,6 +33,7 @@ export async function buildTitle({ lines, sizes, font, width, position }, color)
         out vec2 vUv;
         void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: /* glsl */ `
+        ${encode}
         in vec2 vUv;
         uniform sampler2D map;
         uniform vec3 uColor;
@@ -40,7 +41,7 @@ export async function buildTitle({ lines, sizes, font, width, position }, color)
         layout(location = 1) out vec4 outNormal;
         void main() {
           if (texture(map, vUv).a < 0.5) discard;
-          outColor = vec4(uColor, 1.0);
+          outColor = vec4(inkEncode(uColor), 1.0);
           outNormal = vec4(0.0);
         }`,
     }),
