@@ -81,15 +81,15 @@ Design: `docs/superpowers/specs/2026-12-29-about-us-design.md`. Only the mission
 - `node scripts/about-check.mjs` checks it on the dev server, also with 5 and 14 photos and long and short names.
 
 ## Featured works section
-Design: `docs/superpowers/specs/2026-12-29-featured-works-design.md`. Order of chapters: Designs (done), Projects (done, without case studies), Media.
+Design: `docs/superpowers/specs/2026-12-29-featured-works-design.md`. Order of chapters: Designs (done), Projects (done, without case studies), Media (done).
 - Scroll: painted in over the hero's last screen, which stays pinned -> title among loose posters -> turning ring -> tilted wall with text and button.
 - Own colours: red, paper, ink, blue as the one accent, set at the top of `src/works/works.css`. Never in the hero.
 - `src/content/works.js`: all text, posters and links. The posters are public domain placeholders.
 - `src/works/layout.js`: where each poster is (timing, ring, wall); pure maths, `npm test` checks it.
 - `src/posters/`: the reusable poster (`poster.js`: bend, wave, breeze, unroll, caption tag, any size, cut-outs, ink version of photographs) and the wall's shadows,
   used by the tilted wall and by the designs page.
-- `src/ink/wipe.js`: the moving torn edge, used three times: hero -> end section (drawn on the hero's canvas, which lies on top
-  and is torn away), end section -> Featured works, and Designs wall -> Projects (torn away like the hero). `src/works/torn.js` is its still version for reduced motion
+- `src/ink/wipe.js`: the moving torn edge, used four times: hero -> end section (drawn on the hero's canvas, which lies on top
+  and is torn away), end section -> Featured works, Designs wall -> Projects (torn away like the hero), and Projects -> Media (painted in, `src/media/film.js`). `src/works/torn.js` is its still version for reduced motion
   and no WebGL2.
 - `src/works/index.js` scroll, hover, render loop and the handover to the designs page.
 - Own canvas and scene, sharing the ink shader. The hero stops drawing while it is covered.
@@ -122,6 +122,19 @@ Reference: lusion.co, for the cards and their motion only, never the look. Appro
   section ends on the landing page (`#projects-end`). Going back covers the pictures and uncovers them again.
 - `node scripts/projects-page-check.mjs` checks that page.
 - Next: the case studies.
+
+## Media section (after Projects, the page's end)
+Reference: droolvisuals.com, for the full-screen film with still words over it only. Approved in chat, no design doc.
+- `src/content/media.js`: all text, links and the film. Placeholders: stock clips from Mixkit (Stock Video Free License only, never
+  the Restricted one), the quote, the paragraph, and the Instagram and YouTube links. No page of its own: the two buttons lead there.
+- The film sells the work, so the title stays small. Only the paragraph and the buttons lie on paper; the title and quote lie on the film,
+  darkened behind them in the shader.
+- The last screen of Projects is held in place (`is-under`) while Media is painted over it. Scroll lengths: `src/media/layout.js`, the same in `media.css`.
+- `src/media/film.js` draws the film: ink print first, colour soaks in once it is painted. `index.js`: words, scroll, pause button.
+  It plays only while on screen. Projects stops drawing once covered (`is-covered`).
+- With reduced motion it is a still picture with a play button; without WebGL2 an ordinary page with the film.
+- Test browsers without a window crash on hardware video decoding here, so every script passes `--disable-accelerated-video-decode`.
+- `node scripts/media-check.mjs` checks it, `node scripts/media-shots.mjs` takes screenshots.
 
 ## Architecture
 - `src/config.js`: the only file needed for art changes. Colours, title text, camera keyframes, ink
@@ -170,7 +183,7 @@ and a "copy settings" button that outputs values for `config.js`.
 ## Status
 Done: scroll camera, About us (mission), ink shader + tuning panel, pillars, rocks, particles, entity, hoodie with print (approved),
 hair (approved), torn edge, mouse parallax (`camera.parallax` in `config.js`; mouse only; the camera
-slides far and turns partly back to the entity; the user wants it clearly strong), Featured works opening, Designs, and Projects with its page.
+slides far and turns partly back to the entity; the user wants it clearly strong), Featured works opening, Designs, Projects with its page, and Media.
 
 ## Order of work
 1. Ground face: the user still does not like it, ask what is wrong and rework it.
