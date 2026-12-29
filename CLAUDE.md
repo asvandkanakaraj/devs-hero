@@ -78,15 +78,15 @@ Design: `docs/superpowers/specs/2026-12-29-about-us-design.md`. Only the mission
 - `node scripts/about-check.mjs` checks it on the dev server, also with 5 and 14 photos and long and short names.
 
 ## Featured works section
-Design: `docs/superpowers/specs/2026-12-29-featured-works-design.md`. Order of chapters: Designs (done), Projects, Media.
+Design: `docs/superpowers/specs/2026-12-29-featured-works-design.md`. Order of chapters: Designs (done), Projects (landing page done), Media.
 - Scroll: painted in over the hero's last screen, which stays pinned -> title among loose posters -> turning ring -> tilted wall with text and button.
 - Own colours: red, paper, ink, blue as the one accent, set at the top of `src/works/works.css`. Never in the hero.
 - `src/content/works.js`: all text, posters and links. The posters are public domain placeholders.
 - `src/works/layout.js`: where each poster is (timing, ring, wall); pure maths, `npm test` checks it.
 - `src/posters/`: the reusable poster (`poster.js`: bend, wave, breeze, unroll, caption tag, any size, cut-outs, ink version of photographs) and the wall's shadows,
   used by the tilted wall and by the designs page.
-- `src/ink/wipe.js`: the moving torn edge, used twice: hero -> end section (drawn on the hero's canvas, which lies on top
-  and is torn away) and end section -> Featured works. `src/works/torn.js` is its still version for reduced motion
+- `src/ink/wipe.js`: the moving torn edge, used three times: hero -> end section (drawn on the hero's canvas, which lies on top
+  and is torn away), end section -> Featured works, and Designs wall -> Projects (torn away like the hero). `src/works/torn.js` is its still version for reduced motion
   and no WebGL2.
 - `src/works/index.js` scroll, hover, render loop and the handover to the designs page.
 - Own canvas and scene, sharing the ink shader. The hero stops drawing while it is covered.
@@ -97,6 +97,22 @@ Design: `docs/superpowers/specs/2026-12-29-featured-works-design.md`. Order of c
 - `node scripts/gallery-check.mjs [url] [0,1,...]` checks the designs page, all of it or some parts.
 - `node scripts/works-shots.mjs` takes screenshots, `node scripts/works-check.mjs` checks hover, back, phone,
   reduced motion and no WebGL2. Set `BROWSER=/usr/bin/brave` where Chrome is not installed.
+
+## Projects section (after the Designs wall)
+Reference: lusion.co, for the cards and their motion only, never the look. Approved in chat, no design doc.
+- Grey like About us (`--accent`), so the page runs grey, red, grey. Colour comes from the screenshots, the tech labels and the button's blue hover.
+- Tech labels take ten paper colours in turn (`labelColours` in `content/projects.js`); colouring by kind repeated too much and was rejected.
+- `src/content/projects.js`: all text, tech stacks and pictures (16:9, 1600 x 900, `public/projects/`). The four projects are invented
+  placeholders. `href: null` = the button shows but does nothing; with an `href` the whole card becomes the link.
+- `#projects-hold` keeps the section in place under the Designs wall while that is torn away (150vh, the same in `works/layout.js`,
+  `works.css` and `projects.css`). `#works` progress runs from 1 to `TEAR_END` during the tear.
+- `src/projects/index.js`: the page is ordinary HTML; the scene draws each picture over its place in it. The canvas travels with the page
+  and is moved back into the window every frame, so text and pictures never drift apart. `motion.js`: lean, spring, focus pull; pure maths, tested.
+- Each picture is uncovered from the bottom up behind its own torn ink edge while it zooms out inside its frame (`unveil`, `zoom` in
+  `posters/poster.js`), first as an ink print, then colour soaks in. They lean at the top and bottom of the screen. Hover: arrow, spring, focus pull.
+- With reduced motion or no WebGL2 it is an ordinary page.
+- `node scripts/projects-check.mjs` checks it, `node scripts/projects-shots.mjs` takes screenshots.
+- Next: the `/projects` page and the case studies.
 
 ## Architecture
 - `src/config.js`: the only file needed for art changes. Colours, title text, camera keyframes, ink
@@ -145,7 +161,7 @@ and a "copy settings" button that outputs values for `config.js`.
 ## Status
 Done: scroll camera, About us (mission), ink shader + tuning panel, pillars, rocks, particles, entity, hoodie with print (approved),
 hair (approved), torn edge, mouse parallax (`camera.parallax` in `config.js`; mouse only; the camera
-slides far and turns partly back to the entity; the user wants it clearly strong), Featured works opening and Designs.
+slides far and turns partly back to the entity; the user wants it clearly strong), Featured works opening, Designs, and Projects on the landing page.
 
 ## Order of work
 1. Ground face: the user still does not like it, ask what is wrong and rework it.
