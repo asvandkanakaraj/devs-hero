@@ -42,23 +42,8 @@ vSeed = 0.0;
 #endif
 `;
 
-const fragmentHead = /* glsl */ `
-layout(location = 1) out highp vec4 gNormalDepth;
-uniform vec3 uBase, uShade, uInk, uLine;
-uniform float uTone, uFill, uSpacing, uThickness, uWobble, uBreakup, uShadow, uSolid, uPx;
-uniform bool uGrey;
-#ifdef HAS_PRINT
-  uniform sampler2D uPrint;
-  varying vec2 vPrint;
-#endif
-#ifdef HAS_HATCH
-  varying vec2 vHatch;
-#endif
-varying float vTone;
-varying vec3 vInkPos;
-varying vec3 vInkNormal;
-varying float vSeed;
-
+// The line drawing itself, shared with the posters and their shadows in src/posters/.
+export const inkHatchGlsl = /* glsl */ `
 ${encode}
 float inkSteady = 0.0; // 1 = even, unbroken lines set by the piece itself, not by light
 
@@ -99,6 +84,25 @@ float inkHatch(vec2 q, float unit, float dark) {
   return max(even, odd);
 }
 `;
+
+const fragmentHead = /* glsl */ `
+layout(location = 1) out highp vec4 gNormalDepth;
+uniform vec3 uBase, uShade, uInk, uLine;
+uniform float uTone, uFill, uSpacing, uThickness, uWobble, uBreakup, uShadow, uSolid, uPx;
+uniform bool uGrey;
+#ifdef HAS_PRINT
+  uniform sampler2D uPrint;
+  varying vec2 vPrint;
+#endif
+#ifdef HAS_HATCH
+  varying vec2 vHatch;
+#endif
+varying float vTone;
+varying vec3 vInkPos;
+varying vec3 vInkNormal;
+varying float vSeed;
+
+${inkHatchGlsl}`;
 
 const fragmentBody = /* glsl */ `
 {

@@ -1,0 +1,88 @@
+/* The colours of Featured works and its pages. The hero keeps its own, in config.js. */
+:root { --field: #a7131b; --paper: #f5f5f3; --blue: #5fa9c6; }
+/* About us (#end) stays in place for one screen of scrolling while the hero above it is torn away (see
+   ink/wipe.js), for its own scroll (--about-scroll: 70vh for the mission alone, 200vh with founders), and while Featured works is painted over it. */
+#hold { --about-scroll: 70vh; }
+#hold.is-held { position: sticky; margin-top: -100vh; }
+#hold.is-held::after { content: ''; display: block; height: calc(100vh + var(--about-scroll)); }
+.is-held #end { position: sticky; top: 0; }
+.is-held #torn { display: none; }
+/* Named fonts first: on some Linux machines system-ui is an emoji font with almost invisible digits. */
+#works, .gallery { font-family: Inter, 'Helvetica Neue', Arial, sans-serif; }
+/* Above the Projects section, which waits underneath. */
+#works { position: relative; z-index: 1; margin-top: -100vh; }
+.is-still#works, .is-plain#works { margin-top: 0; background: var(--field); }
+/* A still picture of the tear, only for reduced motion and browsers without WebGL2. */
+.works-torn { display: none; position: relative; z-index: 2; height: 60vh; margin-bottom: -16vh; pointer-events: none; }
+/* Above the tear is still the hero's colour. */
+.works-torn { overflow: hidden; background: linear-gradient(var(--accent) 50%, transparent 50%); }
+.works-torn svg { display: block; width: max(100%, 1100px); height: 100%; }
+.is-still .works-torn, .is-plain .works-torn { display: block; }
+/* 100vh on screen + 150vh to paint the section in + 540vh for the posters + 150vh to tear it away (see layout.js). */
+.works-track { height: 940vh; }
+.works-stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+/* Until it is painted, the section lies unseen over About us and must not catch the pointer. */
+#works { pointer-events: none; }
+.works-stage.is-painted:not(.is-torn), #works:is(.is-still, .is-plain) { pointer-events: auto; }
+.works-stage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+/* Where "back" and #designs land: the settled wall. */
+#designs { position: absolute; top: calc(150vh + 540vh * 0.95); }
+
+.works-text {
+  --show: 0;
+  position: absolute; right: 5vw; top: 50%; width: 31vw;
+  translate: 0 -50%; visibility: hidden; color: var(--ink);
+}
+.works-text.is-shown { visibility: visible; }
+.works-text h3 { margin: 0; font: 400 clamp(2.2rem, 4.9vw, 6.4rem) / 0.96 Gloock, serif; text-transform: uppercase; color: var(--paper); }
+.works-text h3 span { display: block; white-space: nowrap; clip-path: inset(0 0 calc(100% - var(--show) * 100%) 0); transform: translateY(calc((1 - var(--show)) * 40%)); }
+.works-text p { margin: 1.6em 0 2em; max-width: 30ch; font-size: clamp(1rem, 1.2vw, 1.25rem); line-height: 1.5; color: var(--paper); opacity: var(--show); }
+
+/* A chip of black stone, cut like the rocks. */
+.ink-button {
+  display: inline-flex; gap: 0.9em; align-items: center; padding: 1.05em 1.9em 1.1em 1.7em;
+  background: var(--ink); color: #f5f5f3; font-weight: 600; text-decoration: none;
+  clip-path: polygon(0 9%, 31% 0, 64% 5%, 98% 0, 100% 78%, 95% 100%, 52% 94%, 3% 100%);
+  transition: background 0.25s, color 0.25s, clip-path 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.works-text .ink-button { opacity: var(--show); }
+.ink-button svg { width: 1.5em; height: 0.8em; transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.ink-button:hover, .ink-button:focus-visible {
+  background: var(--blue); color: var(--ink);
+  clip-path: polygon(2% 0, 40% 6%, 71% 0, 100% 8%, 97% 100%, 60% 95%, 28% 100%, 0 90%);
+}
+.ink-button:hover svg, .ink-button:focus-visible svg { transform: translateX(0.45em); }
+.ink-button:focus-visible { outline: none; text-decoration: underline; text-underline-offset: 0.25em; }
+
+@media (max-aspect-ratio: 1/1) {
+  /* A torn sheet of the background colour slides up under the text. */
+  .works-text {
+    inset: auto 0 0; width: auto; padding: 4.2rem 6vw 5vh; background: var(--field);
+    translate: 0 calc((1 - var(--show)) * 100%);
+    clip-path: polygon(0 1.6rem, 9% 0.9rem, 17% 1.9rem, 28% 1.1rem, 36% 1.7rem, 47% 0.4rem, 58% 1.3rem, 66% 0.8rem, 77% 2rem, 88% 1rem, 100% 1.8rem, 100% 100%, 0 100%);
+  }
+  .works-text h3 { font-size: clamp(2.2rem, 11vw, 5rem); }
+  .works-text p { margin: 0.8em 0 1.2em; }
+}
+
+/* Reduced motion: no long scroll, the wall is already there. */
+.is-still, .is-plain { display: flex; flex-direction: column; }
+.is-still > h2, .is-plain > h2 { order: 1; }
+.is-still .works-track, .is-plain .works-track { order: 2; }
+.is-still .works-track { height: auto; }
+.is-still .works-stage { position: relative; }
+.is-still #designs { position: static; order: 1; }
+.is-still .works-text { visibility: visible; --show: 1 !important; }
+.is-still > h2, .is-plain > h2 {
+  position: static; width: auto; height: auto; clip-path: none; margin: 0; padding: 22vh 5vw 8vh; text-align: center;
+  font: 400 clamp(2.6rem, 9vw, 9rem) / 0.98 Gloock, serif; text-transform: uppercase; color: var(--paper);
+}
+
+/* No WebGL2: the same content as a plain page. */
+.is-plain .works-track { height: auto; }
+.is-plain .works-stage { position: static; height: auto; padding: 0 5vw 10vh; }
+.is-plain canvas { display: none; }
+.is-plain .works-text { --show: 1; position: static; visibility: visible; translate: none; clip-path: none; width: auto; padding: 0; margin-bottom: 4rem; }
+.is-plain .works-list { position: static; width: auto; height: auto; clip-path: none; overflow: visible; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1.5rem; margin: 0; padding: 0; list-style: none; }
+.is-plain .works-list a { color: var(--paper); }
+.is-plain .works-list img { display: block; width: 100%; height: auto; margin-bottom: 0.6rem; }

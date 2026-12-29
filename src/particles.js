@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { encode, flatMaterial } from './ink/material.js';
 import { random } from './slots/geometry.js';
 
-export function buildParticles({ count, speed, length, angle }) {
+export function buildParticles({ count, speed, length, angle, black = 0.35 }) {
   const rand = random(77);
   // A lopsided splinter, pointed at both ends.
   const shape = [[-0.5, 0], [-0.2, 0.3], [0.12, 0.5], [0.5, 0.05], [0.15, -0.35], [-0.25, -0.42]];
@@ -15,7 +15,7 @@ export function buildParticles({ count, speed, length, angle }) {
   for (let i = 0; i < count; i++) {
     seed.push(rand(), rand(), rand(), 0.6 + rand() * 0.8);
     const l = length * (0.12 + 0.88 * rand() ** 3);
-    form.push(l, l * (0.07 + rand() * 0.09), THREE.MathUtils.degToRad(angle + (rand() - 0.5) * 26), rand() < 0.35 ? 1 : 0);
+    form.push(l, l * (0.07 + rand() * 0.09), THREE.MathUtils.degToRad(angle + (rand() - 0.5) * 26), rand() < black ? 1 : 0);
   }
   geometry.setAttribute('seed', new THREE.InstancedBufferAttribute(new Float32Array(seed), 4));
   geometry.setAttribute('form', new THREE.InstancedBufferAttribute(new Float32Array(form), 4));

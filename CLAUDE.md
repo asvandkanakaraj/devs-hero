@@ -19,8 +19,8 @@ swap them in one at a time. So every art piece must be replaceable on its own.
 | 0-25% | Big title in the 3D scene, rocks tumbling in front of it, top of the stone ring at the bottom edge |
 | 25-50% | Camera descends, title leaves the top, ring and pillars are revealed with real perspective change |
 | 50-75% | Settles behind the entity in the centre; its hoodie keeps flowing even when scrolling stops |
-| 75-90% | Drops past the rough front face of the ground, which sinks into black, met by the torn edge of the next section |
-| 90-100% | Flat colour takes over, then a normal HTML section (headline + three columns) |
+| 75-90% | Drops past the rough front face of the ground, which sinks into black, while the next section is painted over it from below behind the moving torn edge |
+| 90-100% | The tear reaches the top and leaves About us, which stays in place |
 
 Always on: slow rock rotation, diagonal particles, wind in the hoodie, mouse parallax.
 
@@ -29,7 +29,7 @@ Always on: slow rock rotation, diagonal particles, wind in the hoodie, mouse par
 - The ink look comes from a shader, NOT from textures. Models stay plain and untextured.
   One exception: the print on the back of the hoodie.
 - The scene may look like the reference for now. It gets moved away from it later, step by step.
-- Only a little colour. So far just the stone; character, sky, stars and end section stay black, white and grey.
+- Hero: only a little colour. So far just the stone; character, sky, stars and About us stay black, white and grey.
 - If you disagree, or want to change or add something that was not asked for, stop and ask first.
 - Stack: Vite + Three.js with a hand-written damped scroll value (no GSAP or Lenis). Versions are pinned.
 
@@ -69,7 +69,80 @@ Always on: slow rock rotation, diagonal particles, wind in the hoodie, mouse par
 - The print is the real hoodie's design: `hoodie-reference.png`, scaled down to `public/hoodie-print.png`,
   placed with `slots.hoodie.print` in `config.js`.
 - Particles stay diagonal on purpose, even though the wind blows at the viewer.
-- Title ("The Drowned Library") and the end section copy are placeholders from the first version.
+- Title ("The Drowned Library") is a placeholder from the first version.
+
+## About us section (between the hero and Featured works)
+Design: `docs/superpowers/specs/2026-12-29-about-us-design.md`. Only the mission for now. The founders part is
+  built but switched off (commented out in `content/about.js`): the user wants a nicer design for it later. History also comes later.
+- One pinned screen (`#end` inside `#hold`), 70vh of scrolling (`--about-scroll` in `works.css`). With more than one part, scrolling
+  moves it sideways and holds still on each (`PARTS`).
+- Hero colours only: grey, ink, paper. Colour appears only inside a touched photo or portrait.
+- `src/content/about.js`: all text, photos (any shape, never cropped) and founders. All placeholders for now.
+- `src/about/layout.js`: scroll shares (`PARTS`), the falling photos, founders' names and letters; pure maths,
+  tested. `type.js` the giant letters behind and in front of the portraits, `index.js` scene, scroll and hover.
+- The mission text is the anchor; photos have three ranks (lead, support, small). Keep the text the strongest thing.
+- The photos fall while the visitor scrolls, from the hero's tear until the red covers them (`columns`, `fallen` in `layout.js`, speed `SPEED`):
+  in two endless columns beside the text, tumbling at the top and bottom edge and flat in the middle. The user rejected still photos, and photos
+  cut off by the screen edge. On phones they pass behind the text and dissolve there. The heading sits above the text, clear of the columns.
+- Small effects (`EXTRAS` in `index.js`) are secondary: the section must look finished with `?effects=off`.
+- With reduced motion or no WebGL2 it is an ordinary page.
+- `node scripts/about-check.mjs` checks it on the dev server, also with 5 and 14 photos and long and short names.
+
+## Featured works section
+Design: `docs/superpowers/specs/2026-12-29-featured-works-design.md`. Order of chapters: Designs (done), Projects (done, without case studies), Media (done).
+- Scroll: painted in over the hero's last screen, which stays pinned -> title among loose posters -> turning ring -> tilted wall with text and button.
+- Own colours: red, paper, ink, blue as the one accent, set at the top of `src/works/works.css`. Never in the hero.
+- `src/content/works.js`: all text, posters and links. The posters are public domain placeholders.
+- `src/works/layout.js`: where each poster is (timing, ring, wall); pure maths, `npm test` checks it.
+- `src/posters/`: the reusable poster (`poster.js`: bend, wave, breeze, unroll, caption tag, any size, cut-outs, ink version of photographs) and the wall's shadows,
+  used by the tilted wall and by the designs page.
+- `src/ink/wipe.js`: the moving torn edge, used four times: hero -> end section (drawn on the hero's canvas, which lies on top
+  and is torn away), end section -> Featured works, Designs wall -> Projects (torn away like the hero), and Projects -> Media (painted in, `src/media/film.js`). `src/works/torn.js` is its still version for reduced motion
+  and no WebGL2.
+- `src/works/index.js` scroll, hover, render loop and the handover to the designs page.
+- Own canvas and scene, sharing the ink shader. The hero stops drawing while it is covered.
+- Designs page (`gallery/designs/`, design in `docs/superpowers/specs/2026-12-29-designs-page-design.md`): `src/gallery/`,
+  text and posters in `src/content/designs.js` (200 placeholders). From the landing page it opens in place: the
+  wall straightens, and the two pages swap in the document so there is only ever the browser's own scrollbar.
+  Opened directly, the posters blow in. New pages must be added to `vite.config.js`.
+- `node scripts/gallery-check.mjs [url] [0,1,...]` checks the designs page, all of it or some parts.
+- `node scripts/works-shots.mjs` takes screenshots, `node scripts/works-check.mjs` checks hover, back, phone,
+  reduced motion and no WebGL2. Set `BROWSER=/usr/bin/brave` where Chrome is not installed.
+
+## Projects section (after the Designs wall)
+Reference: lusion.co, for the cards and their motion only, never the look. Approved in chat, no design doc.
+- Grey like About us (`--accent`), so the page runs grey, red, grey. Colour comes from the screenshots, the tech labels and the button's blue hover.
+- Tech labels take ten paper colours in turn (`labelColours` in `content/projects.js`); colouring by kind repeated too much and was rejected.
+- `src/content/projects.js`: all text, tech stacks and pictures (16:9, 1600 x 900, `public/projects/`). The four projects are invented
+  placeholders. `href: null` = the button shows but does nothing; with an `href` the whole card becomes the link.
+- `#projects-hold` keeps the section in place under the Designs wall while that is torn away (150vh, the same in `works/layout.js`,
+  `works.css` and `projects.css`). `#works` progress runs from 1 to `TEAR_END` during the tear.
+- `src/projects/`: `list.js` builds the page (heading, cards, labels) as ordinary HTML; `scene.js` draws each picture over its place in it;
+  `index.js` is the landing page's section, `page.js` the page on its own. In `scene.js`, the canvas travels with the page
+  and is moved back into the window every frame, so text and pictures never drift apart. `motion.js`: lean, spring, focus pull; pure maths, tested.
+- Each picture is uncovered from the bottom up behind its own torn ink edge while it zooms out inside its frame (`unveil`, `zoom` in
+  `posters/poster.js`), first as an ink print, then colour soaks in. They lean at the top and bottom of the screen. Hover: arrow, spring, focus pull.
+- With reduced motion or no WebGL2 it is an ordinary page.
+- `node scripts/projects-check.mjs` checks it, `node scripts/projects-shots.mjs` takes screenshots.
+- Page with all projects (`gallery/projects/`, 12 placeholders; the landing page shows the first `featured`). From the landing page it opens in
+  place: the section itself becomes the page (`is-page`), the rest of the landing page is hidden (`on-projects` on `<html>`), and the
+  scroll position is corrected so that the cards on screen do not move. "Continue to scroll" after the last project leads to where the
+  section ends on the landing page (`#projects-end`). Going back covers the pictures and uncovers them again.
+- `node scripts/projects-page-check.mjs` checks that page.
+- Next: the case studies.
+
+## Media section (after Projects, the page's end)
+Reference: droolvisuals.com, for the full-screen film with still words over it only. Approved in chat, no design doc.
+- `src/content/media.js`: all text, links and the film. Placeholders: stock clips from Mixkit (Stock Video Free License only, never
+  the Restricted one), the quote, the paragraph, and the Instagram and YouTube links. No page of its own: the two buttons lead there.
+- The film sells the work, so the title stays small. Only the paragraph and the buttons lie on paper; the title and quote lie on the film,
+  darkened behind them in the shader.
+- The last screen of Projects is held in place (`is-under`) while Media is painted over it. Scroll lengths: `src/media/layout.js`, the same in `media.css`.
+- `src/media/film.js` draws the film: ink print first, colour soaks in once it is painted. `index.js`: words, scroll, pause button.
+  It plays only while on screen. Projects stops drawing once covered (`is-covered`).
+- With reduced motion it is a still picture with a play button; without WebGL2 an ordinary page with the film.
+- Test browsers without a window crash on hardware video decoding here, so every script passes `--disable-accelerated-video-decode`.
+- `node scripts/media-check.mjs` checks it, `node scripts/media-shots.mjs` takes screenshots.
 
 ## Architecture
 - `src/config.js`: the only file needed for art changes. Colours, title text, camera keyframes, ink
@@ -94,8 +167,8 @@ Always on: slow rock rotation, diagonal particles, wind in the hoodie, mouse par
 4. Wobble and break lines with noise.
 5. Outline pass: second difference of 1/depth (zero on any flat surface) + normal differences, fading
    normal lines with distance. Lines inside dark pieces are drawn pale.
-6. The torn wipe is not in the shader: `src/tornEdge.js` cuts a strip above the HTML end section, so the edge
-   always moves exactly with the page.
+6. The torn wipe (`wipe.js`) is drawn on the finished frame. `#hold` in `index.html` keeps the end section in place
+   under it. With reduced motion the section scrolls in as before, with the still edge from `src/tornEdge.js`.
 
 Tuning panel (add `?debug` to the URL): line spacing, thickness, wobble, outline width, shadow threshold, plus a grey-model toggle
 and a "copy settings" button that outputs values for `config.js`.
@@ -122,9 +195,9 @@ and a "copy settings" button that outputs values for `config.js`.
   adds a gust.
 
 ## Status
-Done: scroll camera, HTML end section, ink shader + tuning panel, pillars, rocks, particles, entity, hoodie with print (approved),
+Done: scroll camera, About us (mission), ink shader + tuning panel, pillars, rocks, particles, entity, hoodie with print (approved),
 hair (approved), torn edge, mouse parallax (`camera.parallax` in `config.js`; mouse only; the camera
-slides far and turns partly back to the entity; the user wants it clearly strong).
+slides far and turns partly back to the entity; the user wants it clearly strong), Featured works opening, Designs, Projects with its page, and Media.
 
 ## Order of work
 1. Ground face: the user still does not like it, ask what is wrong and rework it.

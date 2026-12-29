@@ -6,6 +6,11 @@
   <title>The Drowned Library</title>
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="/src/style.css" />
+  <link rel="stylesheet" href="/src/about/about.css" />
+  <link rel="stylesheet" href="/src/works/works.css" />
+  <link rel="stylesheet" href="/src/gallery/gallery.css" />
+  <link rel="stylesheet" href="/src/projects/projects.css" />
+  <link rel="stylesheet" href="/src/media/media.css" />
 </head>
 <body>
   <canvas id="scene" aria-hidden="true"></canvas>
@@ -15,18 +20,71 @@
     <!-- Empty scroll track: its length sets how long the camera move lasts. -->
     <section id="track"><h1 class="sr-only"></h1></section>
 
-    <section id="end">
+    <!-- Keeps the end section in place while the hero is torn away above it. -->
+    <div id="hold">
+    <!-- About us. All text and photos come from src/content/about.js. -->
+    <section id="end" aria-labelledby="about-title">
       <div id="torn" aria-hidden="true"></div>
-      <h2>Return by<br />high water</h2>
-      <div class="columns">
-        <article><h3>Borrow</h3><p>Placeholder copy. Take any volume that floats within reach and sign for it at the quay.</p></article>
-        <article><h3>Carry</h3><p>Placeholder copy. A courier leaves with the evening wind and keeps the pages dry.</p></article>
-        <article><h3>Return</h3><p>Placeholder copy. Bring it back before the tide turns and the lower shelves close.</p></article>
+      <canvas class="about-scene" aria-hidden="true"></canvas>
+      <h2 id="about-title"></h2>
+      <p class="about-mission"></p>
+      <ul class="about-photos"></ul>
+      <div class="about-founders"></div>
+    </section>
+    </div>
+
+    <!-- Featured works. All text comes from src/content/works.js. -->
+    <section id="works">
+      <h2 class="sr-only"></h2>
+      <div class="works-torn"></div>
+      <div id="designs"></div>
+      <div class="works-track">
+        <div class="works-stage">
+          <canvas aria-hidden="true"></canvas>
+          <div class="works-text">
+            <h3></h3>
+            <p></p>
+            <a class="ink-button"><span></span><svg viewBox="0 0 30 16" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M0 8h27M20 1l7 7-7 7" /></svg></a>
+          </div>
+          <ul class="works-list sr-only"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Projects. Lies still under the Designs wall while that is torn away. Built by src/projects/index.js, all text comes from src/content/projects.js. -->
+    <div id="projects-hold">
+      <div id="projects"></div>
+      <div class="projects-torn"></div>
+    </div>
+
+    <!-- Media. Painted over the last screen of Projects. All text comes from src/content/media.js. -->
+    <section id="media-hold" aria-labelledby="media-title">
+      <div id="projects-end"></div>
+      <div id="media"></div>
+      <div class="media-torn"></div>
+      <div class="media-stage">
+        <video muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>
+        <canvas aria-hidden="true"></canvas>
+        <h2 class="media-title" id="media-title"></h2>
+        <div class="media-paper">
+          <svg class="media-scrap" aria-hidden="true"><path /><path /></svg>
+          <p></p>
+          <div></div>
+        </div>
+        <p class="media-quote"></p>
+        <button class="media-pause" type="button">
+          <svg viewBox="0 0 16 18" fill="currentColor" aria-hidden="true"><path d="M1 1.4 5.6.8l.3 16.4-4.6.4zM10 .9l4.7.4-.4 16.3-4.5-.5z" /></svg>
+          <svg viewBox="0 0 16 18" fill="currentColor" aria-hidden="true"><path d="M1.3.6 15.4 9.3 1 17.5z" /></svg>
+        </button>
       </div>
     </section>
   </main>
 
   <output id="debug" hidden></output>
   <script type="module" src="/src/main.js"></script>
+  <script type="module" src="/src/works/index.js"></script>
+  <script type="module" src="/src/about/index.js"></script>
+  <script type="module" src="/src/projects/index.js"></script>
+  <script type="module" src="/src/media/index.js"></script>
 </body>
 </html>

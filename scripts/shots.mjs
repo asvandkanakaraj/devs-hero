@@ -15,7 +15,7 @@ const shoot = async (points) => {
   await page.goto(target.href, { waitUntil: 'networkidle' });
   await page.addStyleTag({ content: '#panel, #debug { visibility: hidden }' });
   for (const percent of points) {
-    await page.evaluate((p) => scrollTo(0, document.querySelector('#end').offsetTop * p), percent / 100);
+    await page.evaluate((p) => scrollTo(0, document.querySelector('#track').offsetHeight * p), percent / 100);
     // Wait for the damped camera to arrive instead of sleeping a fixed time.
     await page.waitForFunction((p) => {
       const shown = document.querySelector('#debug').textContent.match(/scroll ([\d.]+)%/);
