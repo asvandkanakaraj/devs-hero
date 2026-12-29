@@ -1,7 +1,7 @@
 // Turns every slot in config.js into meshes. Nothing here knows about specific art.
 import * as THREE from 'three';
 import { standins } from './standins.js';
-import { inkMaterial } from '../ink/material.js';
+import { inkMaterial, shadowMaterial } from '../ink/material.js';
 
 function placement(entry) {
   const { position, rotation = [0, 0, 0], scale = 1 } = Array.isArray(entry) ? { position: entry } : entry;
@@ -39,7 +39,8 @@ export function buildSlots(config) {
       };
       place(0);
       mesh.computeBoundingSphere();
-      mesh.frustumCulled = !part.update && !part.hollow;
+      mesh.frustumCulled = !part.motion;
+      if (part.motion) mesh.customDepthMaterial = shadowMaterial(part.motion);
       mesh.castShadow = !part.noShadow;
       mesh.receiveShadow = true;
       if (slot.spin) updates.push(({ time }) => place(time));

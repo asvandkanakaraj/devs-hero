@@ -7,10 +7,12 @@
 //   pale, flat    pale part of a dark piece; flat = no hatching
 //   seamless      dark part without pale lines where its own pieces meet
 //   noShadow      casts no shadow (it still receives them)
-//   doubleSided, hollow (inside is solid black), update(state) for animation
+//   doubleSided, hollow (inside is solid black)
+//   motion        { name, glsl, uniforms }: moves the piece on the graphics card. glsl defines
+//                 void moveVertex(inout vec3 p, inout vec3 n); update(state) refreshes the uniforms
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FIGURE_HEIGHT, LEG, box, clamp, lerp, limb, noise, random, sheet, smoothstep } from './geometry.js';
+import { FIGURE_HEIGHT, LEG, WIND_LOOP, box, clamp, glslFloat, lerp, limb, noise, random, sheet, smoothstep } from './geometry.js';
 import { hoodie } from './hoodie.js';
 
 // Weathered column: rough round shaft between stacked, chipped slabs.
@@ -91,25 +93,43 @@ function ring({ height, radius }) {
   ];
 }
 
-// Raised floor for the pillars with wide steps down to the front ground.
-function steps({ height }) {
-  const count = 6, rise = height / count, run = 0.5, W = 280; // wide enough to hide its ends when parallax turns the camera
-  const blocks = [], risers = [];
+// Round platform under the pillars, on the same circle as the ring. Its steps lead down to the
+// entity in the middle; behind the pillars it simply ends. The half behind the camera is left out.
+function steps({ height, radius, underside }) {
+  const count = 6, rise = height / count, run = 0.5, around = 72;
+  const outer = radius + 3.2, foot = radius - 10; // outer edge, and where the lowest step starts
+  const at = (u, r, y) => {
+    const a = (u - 0.5) * Math.PI;
+    return [Math.sin(a) * r, y, -Math.cos(a) * r];
+  };
+  const wall = (r, from, to, tone = 0) => sheet(around, 1, (u, v) => {
+    const y = lerp(from, to, v);
+    return { p: at(u, r, y), hatch: [u * Math.PI * r, y], tone };
+  });
+  const flat = (from, to, y, tone = 0) => sheet(around, 1, (u, v) => {
+    const p = at(u, lerp(from, to, v), y);
+    return { p, hatch: [p[0], p[2]], tone };
+  });
+  const blocks = [], risers = [
+    flat(5.5, foot, -0.01), // carries the front ground on to the steps
+    flat(outer, 0, -underside, 3), // solid black underside, seen when the camera drops below
+  ];
   for (let i = 0; i < count; i++) {
-    const front = -i * run;
-    blocks.push(box(W, rise, 38 + front, 0, rise * (i + 0.5), front - (38 + front) / 2));
-    risers.push(new THREE.PlaneGeometry(W, rise * 0.8).translate(0, rise * (i + 0.45), front + 0.01));
+    const r = foot + i * run, y = rise * i;
+    blocks.push(wall(r, y, y + rise), flat(r, i < count - 1 ? r + run : outer, y + rise));
+    for (const side of [-1, 1]) blocks.push(box(outer - r, rise, 0.01, side * (r + outer) / 2, y + rise / 2, 0)); // ends
+    risers.push(wall(r - 0.01, y + rise * 0.05, y + rise * 0.85, 0.56));
   }
   return [
-    { geometry: mergeGeometries(blocks) },
-    { geometry: mergeGeometries(risers), tone: 0.56, noShadow: true },
+    { geometry: mergeGeometries(blocks.map(plain)) },
+    { geometry: mergeGeometries(risers), noShadow: true },
   ];
 }
 
-// Front ground: runs forward over the top, bends at the lip, then down the rough face. The face is
+// Front ground: runs forward over the top, bends at the lip, then down the thin rough face and back underneath. The face is
 // drawn with even, unbroken lines (`steady`) that swell and run together into solid black.
 function ground({ height }) {
-  const W = 64, D = 10, topRows = 8, faceRows = 62;
+  const W = 40, D = 10, topRows = 6, faceRows = 24;
   // Broad worn blocks side by side: each has its own depth and height, with a crevice in between.
   const rand = random(23), blocks = [];
   for (let x = -W / 2 - 2; x < W / 2 + 6; x += 1.6 + rand() * 2.6) blocks.push({ x, out: (rand() - 0.5) * 0.9, drop: rand() ** 1.5 * 0.34, slope: (rand() - 0.5) * 0.08, deep: rand() });
@@ -121,7 +141,7 @@ function ground({ height }) {
     const gap = Math.min(x - a.x + 0.15, Math.abs(b.x - 0.15 - x)); // distance to the nearest crevice
     return { out: mix('out'), drop: mix('drop') + (x - a.x) * a.slope * (1 - t), gap, deep: x - a.x < b.x - x ? a.deep : b.deep };
   };
-  const geometry = sheet(480, topRows + faceRows, (u, v, k, row) => {
+  const geometry = sheet(360, topRows + faceRows + 1, (u, v, k, row) => {
     const s = u * 2 - 1, x = Math.sign(s) * Math.abs(s) ** 1.6 * (W / 2); // more detail in the middle
     const block = blockAt(x);
     const lip = Math.max(0, block.drop) + noise(x * 1.3, 74) * 0.05, edge = block.out + noise(x * 0.8, 9) * 0.2;
@@ -129,18 +149,19 @@ function ground({ height }) {
       const t = row / topRows;
       return { p: [x, height - t ** 8 * lip, -D / 2 + t * D + t ** 6 * edge], hatch: [x, t * D] };
     }
-    // Close rows where lines are drawn; the solid black below needs only a few.
-    const t = (row - topRows) / faceRows, y = t < 0.9 ? (t / 0.9) ** 1.3 * 3.2 : lerp(3.2, height, (t - 0.9) / 0.1);
+    if (row > topRows + faceRows) return { p: [x, 0, -D / 2], hatch: [x, 0], tone: 1.3 }; // underside
+    const rough = 0.88 + noise(x * 0.45, 210) * 0.3 + noise(x * 1.7, 220) * 0.16 + noise(x * 6, 230) * 0.05; // broken lower edge
+    const y = ((row - topRows) / faceRows) ** 1.2 * height * Math.min(1, rough), deep = y * 2.4; // deep = how far the drawing has sunk into black
     const relief = noise(x * 0.7, y * 0.5, 20) * 0.7 + noise(x * 1.9, y * 0.9, 50) * 0.22;
     const grow = smoothstep(y, 0, 0.7);
     // The lines keep their spacing and bend sideways with the relief.
     const bend = (noise(x * 0.7, y * 0.9, 60) * 0.2 + noise(x * 2.2, y * 1.6, 65) * 0.06) * grow;
-    const crevice = Math.exp(-((block.gap / (0.1 + y * 0.12)) ** 2)) * smoothstep(y, 0.35 + block.deep * 0.9, 1.3 + block.deep * 0.9);
-    const hollow = smoothstep(noise(x * 1.15, y * 0.95, 127) + noise(x * 3.4, y * 3, 140) * 0.4 + noise(x * 9, y, 150) * 0.12, 0.26, 0.58) * smoothstep(y, 0.35, 0.95);
-    const sink = y + noise(x * 0.55, 31) * 0.9 + noise(x * 1.7, 12) * 0.4 + noise(x * 11, 17) * 0.35;
+    const crevice = Math.exp(-((block.gap / (0.1 + y * 0.12)) ** 2)) * smoothstep(deep, 0.35 + block.deep * 0.9, 1.3 + block.deep * 0.9);
+    const hollow = smoothstep(noise(x * 1.15, y * 0.95, 127) + noise(x * 3.4, y * 3, 140) * 0.4 + noise(x * 9, y, 150) * 0.12, 0.26, 0.58) * smoothstep(deep, 0.35, 0.95);
+    const sink = deep + noise(x * 0.55, 31) * 0.9 + noise(x * 1.7, 12) * 0.4 + noise(x * 11, 17) * 0.35;
     const worn = smoothstep(noise(x * 0.9, y * 1.6, 170), 0.25, 0.6) * (1 - smoothstep(y, 0.3, 0.9)); // paler spots under the lip
     return {
-      p: [x + bend, height - y - lip * (1 - smoothstep(y, 0, 2)), D / 2 + edge + relief * grow],
+      p: [x + bend, height - y - lip * (1 - smoothstep(y, 0, height)), D / 2 + edge + relief * grow],
       hatch: [x, y],
       tone: 0.655 - worn * 0.12 + (crevice + hollow) * 0.45 + smoothstep(sink, 1.25, 2.1) * 0.7,
     };
@@ -154,6 +175,7 @@ function figure({ height, hair: showHair = true }) {
   const up = (y) => y + LEG;
   const merge = (list) => mergeGeometries(list.map((g) => g.toNonIndexed())).scale(k, k, k);
   const HEAD = [0, up(3.06), -0.02];
+  const WAIST = 1.58; // height of the belt; trousers and pockets follow it
 
   const torso = new THREE.LatheGeometry(
     [[0.01, 1.4], [0.33, 1.42], [0.34, 1.75], [0.4, 2.05], [0.48, 2.3], [0.45, 2.45], [0.28, 2.58], [0.13, 2.66]]
@@ -162,16 +184,16 @@ function figure({ height, hair: showHair = true }) {
   const skin = []; // the hair, or the raised hood, covers head and neck completely
   for (const side of [-1, 1]) {
     const step = side * 0.04; // one foot slightly ahead
-    clothes.push(trouserLeg(side, step));
+    clothes.push(trouserLeg(side, step, up(WAIST + 0.16)));
     const place = (g) => g.scale(1.18, 1.12, 1.12).rotateY(-side * 0.16).translate(side * 0.25, 0, step);
     const { sole, upper } = shoe();
     shoes.push(place(upper));
     tabs.push(place(plain(sole)), place(plain(box(0.07, 0.12, 0.03, 0, 0.2, 0.172))));
     // Hands in the trouser pockets: elbows out, wrists going in at the hips.
-    const elbow = [side * 0.75, up(1.8), 0.14], wrist = [side * 0.4, up(1.2), 0.02];
+    const elbow = [side * 0.75, up(1.88), 0.14], wrist = [side * 0.4, up(WAIST - 0.16), 0.02];
     skin.push(limb([side * 0.47, up(2.34), 0], elbow, 0.12, 0.095), limb(elbow, wrist, 0.095, 0.07));
     clothes.push(
-      new THREE.SphereGeometry(0.13, 20, 14).scale(0.75, 1.35, 1).translate(side * 0.32, up(1.06), 0),
+      new THREE.SphereGeometry(0.13, 20, 14).scale(0.75, 1.35, 1).translate(side * 0.32, up(WAIST - 0.3), 0),
     );
   }
   // Belt: a pale strap round the hips, held by dark loops.
@@ -179,10 +201,10 @@ function figure({ height, hair: showHair = true }) {
     const a = u * Math.PI * 2;
     return { p: [Math.cos(a) * (0.385 + grow), up(y) + (v - 0.5) * 0.1, Math.sin(a) * (0.25 + grow)], hatch: [0, 0] };
   };
-  const belt = sheet(64, 1, waist(1.36, 0.035), true);
+  const belt = sheet(64, 1, waist(WAIST, 0.035), true);
   const loops = [0.15, 0.5, 0.85].map((t) => {
     const a = t * Math.PI; // across the back
-    return plain(box(0.045, 0.15, 0.03).rotateY(Math.PI / 2 - a).translate(Math.cos(a) * 0.425, up(1.36), Math.sin(a) * 0.29));
+    return plain(box(0.045, 0.15, 0.03).rotateY(Math.PI / 2 - a).translate(Math.cos(a) * 0.425, up(WAIST), Math.sin(a) * 0.29));
   });
   return [
     { geometry: merge([plain(belt)]), pale: true, flat: true, doubleSided: true },
@@ -204,8 +226,8 @@ function plain(geometry) {
 }
 
 // Relaxed trouser leg, slightly bent, with creases behind the knee and bunching over the shoe.
-function trouserLeg(side, step) {
-  const top = 1.52 + LEG, bottom = 0.29;
+function trouserLeg(side, step, top) {
+  const bottom = 0.29;
   return sheet(30, 56, (u, v) => {
     const a = u * Math.PI * 2, y = lerp(top, bottom, v);
     const knee = Math.exp(-(((v - 0.5) / 0.09) ** 2)), ankle = smoothstep(v, 0.78, 0.95);
@@ -340,25 +362,32 @@ function hair([hx, hy, hz], k) {
     };
   }));
 
-  const geometry = mergeGeometries(parts);
-  const p = geometry.attributes.position, rest = p.array.slice();
-  for (let i = 0; i < still * 3; i++) p.array[i] *= k;
-  const update = ({ wind, gust, lift }) => {
-    for (let i = still * 3; i < rest.length; i += 3) {
-      const x = hx - rest[i], y = rest[i + 1] - hy;
+  const geometry = mergeGeometries(parts).scale(k, k, k);
+  const count = geometry.attributes.position.count;
+  geometry.setAttribute('sway', new THREE.BufferAttribute(new Float32Array(count).fill(1).fill(0, 0, still), 1));
+  // The graphics card moves the hair. It is lit flat, so its normals can stay as they are.
+  const air = { value: new THREE.Vector3() }; // wind, gust, lift
+  const motion = {
+    name: 'hair', uniforms: { uAir: air },
+    glsl: /* glsl */ `
+    uniform vec3 uAir;
+    attribute float sway;
+    void moveVertex(inout vec3 p, inout vec3 n) {
+      float wind = uAir.x, gust = uAir.y, lift = uAir.z;
+      float x = ${glslFloat(hx)} - p.x / ${glslFloat(k)}, y = p.y / ${glslFloat(k)} - ${glslFloat(hy)};
       // Lower hair and hair carried away from the head hang loosest; the sheltered side stays put.
-      const free = Math.min(1, smoothstep(0.12 - y, 0, 0.4) + Math.max(0, -x - 0.28) * 5);
-      const left = 0.2 + 0.8 * smoothstep(-x, -0.12, 0.3);
-      const wave = Math.sin(wind * 3.4 + x * 9 + y * 5), slow = Math.sin(wind * 1.5 + y * 4);
-      p.array[i] = (rest[i] + free * left * (0.03 + slow * 0.03 + wave * 0.015 + gust * 0.16)) * k;
-      p.array[i + 1] = (rest[i + 1] + free * left * (0.01 + wave * 0.035 + Math.max(lift, -0.3) * 0.14)) * k;
-      p.array[i + 2] = (rest[i + 2] + free * (0.03 + wave * 0.02 + gust * 0.06)) * k;
-    }
-    p.needsUpdate = true; // the hair is lit flat, so its normals can stay as they were
+      float loose = sway * min(1.0, smoothstep(0.0, 0.4, 0.12 - y) + max(0.0, -x - 0.28) * 5.0);
+      float side = 0.2 + 0.8 * smoothstep(-0.12, 0.3, -x);
+      float wave = sin(wind * 3.4 + x * 9.0 + y * 5.0), slow = sin(wind * 1.5 + y * 4.0);
+      p += loose * ${glslFloat(k)} * vec3(
+        side * (0.03 + slow * 0.03 + wave * 0.015 + gust * 0.16),
+        side * (0.01 + wave * 0.035 + max(lift, -0.3) * 0.14),
+        0.03 + wave * 0.02 + gust * 0.06);
+    }`,
   };
-  update({ wind: 0, gust: 0, lift: 0 });
+  const update = ({ wind, gust, lift }) => air.value.set(wind % WIND_LOOP, gust, lift);
   geometry.computeVertexNormals();
-  return { geometry, update };
+  return { geometry, motion, update };
 }
 
 // Chiselled rocks: a ball sliced by random planes, then roughened with strata.

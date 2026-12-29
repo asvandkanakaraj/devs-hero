@@ -110,7 +110,7 @@ async function start() {
   const shadows = buildShadows(field);
   const phone = Math.min(innerWidth, innerHeight) < 700;
   const particles = buildParticles({ ...config.particles, count: config.particles.count / (phone ? 2 : 1) });
-  const rocks = buildSlots({ slots: { debris: { ...config.slots.debris, positions: works.rocks } } });
+  const rocks = buildSlots({ slots: { debris: { ...config.slots.debris, color: works.opening.color, shade: null, positions: works.rocks } } });
   const rockGroup = new THREE.Group().add(...rocks.groups);
   rockGroup.traverse((rock) => { rock.castShadow = false; });
   particles.mesh.renderOrder = -1;

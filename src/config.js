@@ -3,9 +3,12 @@
 // World units: the entity is about 5.8 tall. The front ground is y = 0,
 // the pillars stand on FLOOR, and the camera looks down the -z axis.
 
+// Flat colour and flat shadow colour, with a hard edge in between.
+const STONE = { color: '#B9AE99', shade: '#81786A' }; // pillars, ring, rocks
+const PAVING = { color: '#454745', shade: '#252826' }; // steps, floor, ground
 const FLOOR = 1.32;
 const PILLAR_HEIGHT = 14;
-const GROUND_HEIGHT = 14;
+const GROUND_HEIGHT = 1.25; // thickness of the platform; below it is open sky
 const RING_Z = 4.2; // centre of the curved colonnade
 const RING_RADIUS = 24;
 const FIGURE = [0, 0, 4];
@@ -23,9 +26,10 @@ function colonnade() {
 }
 
 export const config = {
-  // Black, white and grey for now. Real colours come last.
+  // Stone colours are at the top of this file.
   colors: {
-    background: '#a3a3a3',
+    background: '#0a0a0a', // night sky
+    title: '#f5f5f3',
     ink: '#111111',
     accent: '#a3a3a3', // end section
   },
@@ -40,6 +44,9 @@ export const config = {
     solid: 0.95, // darkness where it turns solid black
     supersample: 1.5, // smoother lines, more GPU work
   },
+
+  // density = how many (0 = none), size = radius of the largest in pixels on an 800 px tall screen
+  stars: { color: '#f5f5f3', density: 0.7, size: 2.4 },
 
   title: {
     lines: ['The', 'Drowned', 'Library'],
@@ -79,14 +86,15 @@ export const config = {
   //   model      null = generated stand-in, or '/models/x.glb' (loading arrives in step 4)
   //   height     size in world units; the piece stands on its position
   //   color      flat colour under the ink
+  //   shade      optional: flat colour for the shadowed parts
   //   lineColor  optional: draw light-coloured lines on a dark piece instead of ink on paper
   //   positions  [x, y, z] or { position, rotation: [x, y, z], scale: n | [x, y, z] }
   //   spin       optional slow tumble, radians per second
   slots: {
-    pillar: { model: null, height: PILLAR_HEIGHT, color: '#f5f5f3', positions: colonnade() },
-    ring: { model: null, height: 5, radius: RING_RADIUS, color: '#f5f5f3', positions: [[0, FLOOR + PILLAR_HEIGHT, RING_Z]] },
-    steps: { model: null, height: FLOOR, color: '#f5f5f3', positions: [[0, 0, -1.2]] },
-    ground: { model: null, height: GROUND_HEIGHT, color: '#f5f5f3', positions: [[0, -GROUND_HEIGHT, 3]] },
+    pillar: { model: null, height: PILLAR_HEIGHT, ...STONE, positions: colonnade() },
+    ring: { model: null, height: 5, radius: RING_RADIUS, ...STONE, positions: [[0, FLOOR + PILLAR_HEIGHT, RING_Z]] },
+    steps: { model: null, height: FLOOR, radius: RING_RADIUS, underside: GROUND_HEIGHT, ...PAVING, positions: [[0, 0, RING_Z]] },
+    ground: { model: null, height: GROUND_HEIGHT, ...PAVING, positions: [[0, -GROUND_HEIGHT, 3]] },
     figure: { model: null, height: 5.8, color: '#111111', lineColor: '#f5f5f3', positions: [FIGURE] },
     hoodie: {
       model: null, height: 5.8, color: '#111111', lineColor: '#f5f5f3', positions: [FIGURE],
@@ -96,7 +104,7 @@ export const config = {
       print: { image: '/hoodie-print.png', aspect: 2480 / 3508, width: 0.6, top: 0.26 },
     },
     debris: {
-      model: null, height: 1.7, color: '#f5f5f3', spin: 0.14,
+      model: null, height: 1.7, ...STONE, spin: 0.14,
       positions: [
         { position: [-4.0, 27.1, 4], rotation: [0.2, 0.3, 0.1], scale: 0.95 },
         { position: [4.4, 29.0, 3], rotation: [0.9, 1.6, -0.5], scale: 0.75 },

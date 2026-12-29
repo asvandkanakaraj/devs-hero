@@ -162,7 +162,7 @@ export function createGallery({ onBack } = {}) {
     // Stones float past both edges. Each side is there twice, so it can repeat endlessly while scrolling.
     const STONES = 26;
     const sides = [-1, 1].map((side) => {
-      const rocks = buildSlots({ slots: { debris: { ...config.slots.debris, positions: [0, 1, 2].map((k) => ({
+      const rocks = buildSlots({ slots: { debris: { ...config.slots.debris, color: '#f5f5f3', shade: null, positions: [0, 1, 2].map((k) => ({
         position: [side * (hash(k, side + 5) * 0.9 - 0.1), (k + hash(k, side + 9) * 0.7) * (STONES / 3), 1.6 + k * 0.5],
         rotation: [k, side + k * 2, k * 0.7], scale: 0.32 + hash(k, side + 3) * 0.3,
       })) } } });

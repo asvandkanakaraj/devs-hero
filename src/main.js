@@ -18,6 +18,7 @@ const debug = document.querySelector('#debug');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 document.documentElement.style.setProperty('--accent', config.colors.accent);
+document.documentElement.style.setProperty('--sky', config.colors.background);
 document.documentElement.style.setProperty('--ink', config.colors.ink);
 document.querySelector('#track h1').textContent = config.title.lines.join(' ');
 
@@ -59,25 +60,29 @@ async function start() {
   const slots = buildSlots(config);
   const particles = buildParticles({ ...config.particles, count: isTouch ? config.particles.countTouch : config.particles.count });
   scene.add(...slots.groups, particles.mesh);
-  const title = await buildTitle(config.title, config.colors.ink);
+  const title = await buildTitle(config.title, config.colors.title);
   scene.add(title);
 
   const camera = new THREE.PerspectiveCamera(config.camera.fov, 1, 0.1, 900);
   const moveCamera = createCameraPath(config.camera.keyframes);
   const parallax = createParallax(config.camera.parallax, reducedMotion);
 
-  const quality = createQuality(() => {
+  const quality = createQuality(context, () => {
     pipeline.resize();
-    const wanted = quality.scale < 0.9 ? 2048 : shadowSize;
-    if (sun.shadow.mapSize.x !== wanted) {
-      sun.shadow.mapSize.set(wanted, wanted);
-      sun.shadow.map?.dispose();
-      sun.shadow.map = null;
-    }
+    sizeShadows();
     dirty = true;
   });
+  const sizeShadows = () => {
+    const wanted = quality.scale < 0.9 ? 2048 : shadowSize;
+    if (sun.shadow.mapSize.x === wanted) return;
+    sun.shadow.mapSize.set(wanted, wanted);
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
+  };
+  sizeShadows();
   const pipeline = createPipeline(renderer, {
     background: config.colors.background,
+    stars: config.stars,
     paper: config.slots.figure.lineColor,
     supersample: (w, h) => quality.supersample(w, h, config.ink.supersample),
   });
@@ -105,6 +110,16 @@ async function start() {
   debug.hidden = !showDebug;
   if (showDebug) import('./panel.js').then(({ buildPanel }) => buildPanel());
   renderer.info.autoReset = false;
+
+  // Shaders take seconds to prepare on slow machines, and part of that only happens on the first real draw.
+  // All of it is done here, before the first picture, so the page never freezes when the entity comes into view:
+  // first in parallel, then one draw with everything in view, replaced at once by the right picture.
+  await pipeline.prepare(scene, camera);
+  for (const at of [0.62, scrollProgress()]) {
+    moveCamera(camera, at);
+    renderer.shadowMap.needsUpdate = true;
+    pipeline.render(scene, camera);
+  }
 
   let progress = scrollProgress();
   let last = performance.now();

@@ -82,7 +82,7 @@ async function start() {
   particles.mesh.renderOrder = -1;
   scene.add(sun, particles.mesh);
 
-  const quality = createQuality(() => pipeline.resize());
+  const quality = createQuality(renderer.getContext(), () => pipeline.resize());
   const pipeline = createPipeline(renderer, {
     background: colors.accent, paper, supersample: (w, h) => quality.supersample(w, h, config.ink.supersample),
   });
