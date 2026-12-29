@@ -55,6 +55,8 @@ varying vec3 vInkPos;
 varying vec3 vInkNormal;
 varying float vSeed;
 
+float inkSteady = 0.0; // 1 = even, unbroken lines set by the piece itself, not by light
+
 float inkHash(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * 0.1031);
   q += dot(q, q.yzx + 33.33);
@@ -72,7 +74,7 @@ float inkLines(float c, float width, float share, float dark, float along, float
   // Name each line by where it is, so its breaks survive a change of density level.
   float name = id * period * 37.0 + vSeed * 7.0;
   float n = mix(inkNoise(vec2(name, along * freq * 0.35)), inkNoise(vec2(name, along * freq * 0.7)), fade);
-  float weight = smoothstep(uShadow, uSolid, dark + (n - 0.5) * uBreakup * (1.0 - smoothstep(uSolid - 0.12, uSolid, dark)));
+  float weight = smoothstep(uShadow, uSolid, dark + (n - 0.5) * uBreakup * (1.0 - inkSteady * 0.75) * (1.0 - smoothstep(uSolid - 0.12, uSolid, dark)));
   float halfWidth = 0.5 * weight * share * mix(uThickness, 1.0, weight);
   float line = clamp((halfWidth - abs(c - id)) * width + 0.5, 0.0, 1.0);
   return line * step(0.015, halfWidth);
@@ -101,6 +103,11 @@ const fragmentBody = /* glsl */ `
   float dark = 1.0 - clamp(light * 1.25 + 0.22 + uFill + 0.12 * worldNormal.y, 0.0, 1.0);
   dark = clamp(dark + (uTone + vTone) * (1.0 - dark * 0.55), 0.0, 1.2);
 
+  #ifdef STEADY
+    inkSteady = smoothstep(0.0, 0.3, vTone);
+    dark = mix(dark, min(vTone, 1.2), inkSteady);
+  #endif
+
   vec3 p = vInkPos, a = abs(vInkNormal);
   vec2 q;
   float unit;
@@ -118,7 +125,7 @@ const fragmentBody = /* glsl */ `
     // Dark cloth: solid, with a few loose clusters of light strokes where light falls.
     // The same pattern runs over every part, so body, sleeves and hood read as one fabric.
     float cluster = smoothstep(0.56, 0.8, inkNoise(q * vec2(11.0, 3.2) + vSeed + 3.7) * 0.7 + inkNoise(q * vec2(4.0, 1.7) + 8.3) * 0.3);
-    dark = (0.44 + light * 0.34) * cluster + (uTone + vTone) * (0.55 + 0.45 * light);
+    dark = max((0.42 + light * 0.18) * cluster, (uTone + vTone) * (0.6 + 0.4 * light));
   #endif
   #ifdef HAS_PRINT
     // Same strokes on the print, only finer, so the artwork stays readable.
@@ -127,6 +134,7 @@ const fragmentBody = /* glsl */ `
   #endif
 
   float lines = inkHatch(q, max(unit, 1e-5), dark);
+  lines = max(lines, smoothstep(1.12, 1.19, dark)); // the very darkest parts close up completely
   vec3 colour = mix(uBase, uLine, lines);
   if (uGrey) colour = uBase * (0.25 + 0.6 * light);
   #ifdef HOLLOW
@@ -144,16 +152,22 @@ const fragmentBody = /* glsl */ `
       colour = mix(uBase, uLine, abs(art - lines));
     }
   #endif
-  float kind = 1.0; // read by the outline pass: 1 paper, 0.5 dark piece
+  float kind = 1.0; // read by the outline pass: 1 paper, 0.5 dark piece, 0.75 seamless dark piece, 0.9 fine paper (thin outline)
   #ifdef DARK_PIECE
     kind = 0.5;
+  #endif
+  #ifdef SEAMLESS
+    kind = 0.75;
+  #endif
+  #ifdef FINE
+    kind = 0.9;
   #endif
   gl_FragColor = vec4(colour, kind);
   gNormalDepth = vec4(normal, 1.0 / vViewPosition.z);
 }
 `;
 
-export function inkMaterial(slot, { tint = 1, tone = 0, fill = 0, doubleSided = false, hollow = false, pale = false, flat = false, geometry }) {
+export function inkMaterial(slot, { tint = 1, tone = 0, fill = 0, doubleSided = false, hollow = false, pale = false, flat = false, seamless = false, fine = false, steady = false, geometry }) {
   // A pale part on a dark piece swaps the slot's two colours back to ink on paper.
   const color = pale ? slot.lineColor : slot.color;
   const lineColor = pale ? undefined : slot.lineColor;
@@ -163,6 +177,9 @@ export function inkMaterial(slot, { tint = 1, tone = 0, fill = 0, doubleSided = 
   if (geometry.attributes.hatch) material.defines.HAS_HATCH = '';
   if (hollow) material.defines.HOLLOW = '';
   if (lineColor) material.defines.DARK_PIECE = '';
+  if (seamless) material.defines.SEAMLESS = '';
+  if (steady) material.defines.STEADY = '';
+  if (fine) material.defines.FINE = '';
   if (flat) material.defines.FLAT = '';
   const own = {
     uBase: { value: new THREE.Color(color).multiplyScalar(tint) },

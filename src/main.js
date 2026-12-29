@@ -6,6 +6,8 @@ import { buildTitle } from './title.js';
 import { buildParticles } from './particles.js';
 import { createPipeline } from './ink/pipeline.js';
 import { buildPanel } from './panel.js';
+import { tearEdge } from './tornEdge.js';
+import { createParallax } from './parallax.js';
 import { createCameraPath } from './cameraPath.js';
 
 const canvas = document.querySelector('#scene');
@@ -16,6 +18,8 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 document.documentElement.style.setProperty('--accent', config.colors.accent);
 document.documentElement.style.setProperty('--ink', config.colors.ink);
 document.querySelector('#track h1').textContent = config.title.lines.join(' ');
+
+tearEdge(document.querySelector('#torn'));
 
 // 0 at the top of the page, 1 when the end section fills the screen.
 const scrollProgress = () => THREE.MathUtils.clamp(window.scrollY / end.offsetTop, 0, 1);
@@ -46,6 +50,7 @@ async function start() {
 
   // Add ?hood=up or ?hood=down to the URL to compare.
   config.slots.hoodie.hood = new URLSearchParams(location.search).get('hood') ?? config.slots.hoodie.hood;
+  config.slots.figure.hair = config.slots.hoodie.hood !== 'up';
   const slots = buildSlots(config);
   const particles = buildParticles(config.particles);
   scene.add(...slots.groups, particles.mesh);
@@ -53,6 +58,7 @@ async function start() {
 
   const camera = new THREE.PerspectiveCamera(config.camera.fov, 1, 0.1, 900);
   const moveCamera = createCameraPath(config.camera.keyframes);
+  const parallax = createParallax(config.camera.parallax, reducedMotion);
 
   const pipeline = createPipeline(renderer, {
     background: config.colors.background,
@@ -86,6 +92,7 @@ async function start() {
     const before = progress;
     progress = reducedMotion.matches ? target : THREE.MathUtils.damp(progress, target, config.camera.damping, dt);
     moveCamera(camera, progress);
+    parallax(camera, progress, dt);
     if (!reducedMotion.matches && dt > 0) {
       // Scrolling down lifts the hoodie, scrolling up presses it down.
       const push = THREE.MathUtils.clamp(((progress - before) / dt) * 4, -1, 1);

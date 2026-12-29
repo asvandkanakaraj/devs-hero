@@ -7,6 +7,7 @@ main { position: relative; }
 #track { height: 500vh; }
 
 #end {
+  position: relative;
   min-height: 100vh;
   padding: 14vh 6vw 10vh;
   background: var(--accent);
@@ -15,6 +16,8 @@ main { position: relative; }
   justify-content: space-between;
   gap: 10vh;
 }
+/* Torn paper edge above the section; its outline is cut in tornEdge.js. */
+#torn { position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: clamp(36px, 8vh, 90px); background: inherit; pointer-events: none; }
 #end h2 {
   margin: 0;
   text-align: center;

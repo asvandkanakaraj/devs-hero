@@ -37,7 +37,9 @@ export function createPipeline(renderer, { background, paper, supersample }) {
       // x = ink line, y = pale line (inside dark pieces, where ink would not show).
       vec2 edge(vec4 c, float kind, vec2 offset) {
         float ka = texture(tColor, vUv + offset).a, kb = texture(tColor, vUv - offset).a;
-        bool allDark = abs(ka - 0.5) < 0.1 && abs(kb - 0.5) < 0.1 && abs(kind - 0.5) < 0.1;
+        // Pale lines need dark pieces on all sides, and at least one that is not seamless.
+        float lowest = min(min(ka, kb), kind), highest = max(max(ka, kb), kind);
+        bool allDark = lowest > 0.4 && lowest < 0.6 && highest < 0.8;
         vec4 a = texture(tNormal, vUv + offset), b = texture(tNormal, vUv - offset);
         float nearest = max(max(a.w, b.w), max(c.w, 1e-5));
         float depth = smoothstep(0.03, 0.07, abs(a.w + b.w - 2.0 * c.w) / nearest);
@@ -49,6 +51,8 @@ export function createPipeline(renderer, { background, paper, supersample }) {
         return allDark ? vec2(0.0, line) : vec2(line, 0.0);
       }
 
+      float isFine(float kind) { return step(abs(kind - 0.9), 0.04); }
+
       vec3 toSrgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 
       void main() {
@@ -56,6 +60,10 @@ export function createPipeline(renderer, { background, paper, supersample }) {
         vec3 colour = scene.a > 0.0 ? scene.rgb : uBackground;
         vec2 r = uTexel * uOutline * uPx;
         float kind = scene.a;
+        // Fine pieces (hair) get a thinner outline, also on the side of whatever is behind them.
+        float fine = max(isFine(kind), max(max(isFine(texture(tColor, vUv + vec2(r.x, 0.0)).a), isFine(texture(tColor, vUv - vec2(r.x, 0.0)).a)),
+          max(isFine(texture(tColor, vUv + vec2(0.0, r.y)).a), isFine(texture(tColor, vUv - vec2(0.0, r.y)).a))));
+        r *= mix(1.0, 0.65, fine);
         vec2 line = max(max(edge(c, kind, vec2(r.x, 0.0)), edge(c, kind, vec2(0.0, r.y))), max(edge(c, kind, r * 0.7), edge(c, kind, vec2(r.x, -r.y) * 0.7)));
         if (!uGrey && uOutline > 0.0) colour = mix(mix(colour, uPaper, line.y), uInk, line.x);
         outColor = vec4(toSrgb(colour), 1.0);

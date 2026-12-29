@@ -54,6 +54,10 @@ export const config = {
     fov: 40,
     // Higher = camera catches up with the scrollbar faster.
     damping: 6,
+    // Mouse parallax: x and y are how far the camera slides, in world units. `turn` is how much it
+    // turns back towards the entity (0 = not at all, 1 = he stays exactly in place), `focus` is his z.
+    // Lower damping = softer and slower. It fades out between the two `fade` scroll points, before the end section.
+    parallax: { x: 4.5, y: 1.7, turn: 0.6, focus: 4, damping: 3.5, fade: [0.76, 0.92] },
     // `at` is scroll progress 0-1. 1 = the end section fills the screen.
     keyframes: [
       { at: 0.0, position: [0, 27.0, 17], lookAt: [0, 27.0, 0] },
@@ -62,8 +66,8 @@ export const config = {
       { at: 0.52, position: [0, 5.4, 17], lookAt: [0, 5.4, 0] },
       { at: 0.7, position: [0, 3.5, 15.5], lookAt: [0, 3.5, 0] },
       { at: 0.8, position: [0, 1.3, 15], lookAt: [0, 1.3, 0] },
-      { at: 0.9, position: [0, -1.7, 15], lookAt: [0, -1.7, 0] },
-      { at: 1.0, position: [0, -5.0, 15], lookAt: [0, -5.0, 0] },
+      { at: 0.9, position: [0, -2.4, 15], lookAt: [0, -2.4, 0] },
+      { at: 1.0, position: [0, -6.4, 15], lookAt: [0, -6.4, 0] },
     ],
   },
 
