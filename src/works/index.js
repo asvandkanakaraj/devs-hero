@@ -12,7 +12,7 @@ import { createPipeline } from '../ink/pipeline.js';
 import { createPosters } from '../posters/poster.js';
 import { buildShadows } from '../posters/shadows.js';
 import { CARD } from '../posters/size.js';
-import { CAMERA_Z, COUNT, FOV, PAINT_START, TIMING, advanceSpin, cardPose, createPose, toProgress, toShare, wall } from './layout.js';
+import { CAMERA_Z, COUNT, FOV, PAINT_START, TEAR_END, TIMING, advanceSpin, cardPose, createPose, toProgress, toShare, wall } from './layout.js';
 import { tornBand } from './torn.js';
 import { createWipe } from '../ink/wipe.js';
 
@@ -66,11 +66,11 @@ let covered = false, place = 0;
 if (history.scrollRestoration === 'manual') addEventListener('load', () => scrollTo({ top: +sessionStorage.getItem('place'), behavior: 'instant' }), { once: true });
 addEventListener('pagehide', () => { if (history.scrollRestoration === 'manual') sessionStorage.setItem('place', covered ? place : scrollY); });
 
-// Below 0 while the section is being painted in.
+// Below 0 while the section is being painted in, above 1 while it is torn away.
 const scrollProgress = () => {
   if (still) return 1;
   const { top, height } = track.getBoundingClientRect();
-  return clamp(toProgress(-top / (height - innerHeight)), PAINT_START, 1);
+  return clamp(toProgress(-top / (height - innerHeight)), PAINT_START, TEAR_END);
 };
 
 function showWithoutWebGL() {
@@ -117,7 +117,7 @@ async function start() {
   scene.add(sun, group, shadows.mesh, particles.mesh, rockGroup, title);
 
   const pipeline = createPipeline(renderer, { background: field, paper: works.opening.color, supersample: () => config.ink.supersample });
-  const wipe = createWipe(renderer, works.opening.color);
+  const wipe = createWipe(renderer, works.opening.color), wipeAway = createWipe(renderer, works.opening.color, { away: true });
   const view = { aspect: 1 };
   const resize = () => {
     if (covered) { view.aspect = document.documentElement.clientWidth / innerHeight; return; }
@@ -169,12 +169,14 @@ async function start() {
   links.forEach((link, i) => {
     link.addEventListener('focus', () => {
       focused = i;
-      if (scrollProgress() < TIMING.settled) document.querySelector('#designs').scrollIntoView();
+      const now = scrollProgress();
+      if (now < TIMING.settled || now > 1) document.querySelector('#designs').scrollIntoView();
     });
     link.addEventListener('blur', () => { focused = -1; });
   });
 
-  let progress = scrollProgress(), last = performance.now(), time = 0, spin = 0, drawn = false;
+  // `reached` = how far the visitor has scrolled, `progress` = the same without going past the settled wall.
+  let reached = scrollProgress(), progress = Math.min(reached, 1), last = performance.now(), time = 0, spin = 0, drawn = false;
   // Text and rocks step aside before the designs page takes over.
   const leaving = { to: 0, now: 0 };
   let prepareDesigns = null;
@@ -182,13 +184,18 @@ async function start() {
     if (covered) return;
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
-    progress = still ? 1 : damp(progress, shown = scrollProgress(), config.camera.damping, dt);
-    // Nothing painted yet: leave the hero all the graphics power.
-    const waiting = progress < PAINT_START + 0.001 && drawn;
+    reached = still ? 1 : damp(reached, shown = scrollProgress(), config.camera.damping, dt);
+    // Jumped far down: do not play the tear over whatever is there.
+    if (!still && track.getBoundingClientRect().bottom < innerHeight * 0.5) reached = TEAR_END;
+    progress = Math.min(reached, 1);
+    const tear = Math.max(reached - 1, 0) / (TEAR_END - 1);
+    // Nothing painted yet, or all of it torn away: leave the other scenes the graphics power.
+    const waiting = (reached < PAINT_START + 0.001 || tear > 0.996) && drawn;
     canvas.style.visibility = waiting ? 'hidden' : '';
     stage.classList.toggle('is-painted', progress > -0.01);
-    section.dataset.progress = progress.toFixed(3);
-    if (waiting) return;
+    stage.classList.toggle('is-torn', tear > 0.3);
+    section.dataset.progress = reached.toFixed(3);
+    if (waiting) { text.classList.remove('is-shown'); return; }
     drawn = true;
     if (!still) {
       time += dt;
@@ -198,7 +205,7 @@ async function start() {
     }
     poses.forEach((pose, i) => cardPose(i, poses.length, { progress, time, spin }, view, pose));
 
-    const settled = progress > TIMING.settled - 0.005;
+    const settled = progress > TIMING.settled - 0.005 && tear < 0.3;
     stir = damp(stir, 0, 1.3, dt);
     touched.set(0, 0);
     lifted = !settled ? -1 : focused >= 0 ? focused : pointing ? underPointer() : -1;
@@ -225,10 +232,11 @@ async function start() {
     if (progress > 0.75 && !still) prepareDesigns?.();
     posters.setFacing(Math.max(forward.set(0, 0, 1).applyQuaternion(wall(view).quaternion).dot(sunward), 0.1));
     shadows.place(wall(view), sunward, smoothstep(progress, 0.62, TIMING.settled));
-    text.style.setProperty('--show', (smoothstep(progress, 0.76, 0.9) * (1 - leaving.now)).toFixed(3));
-    text.classList.toggle('is-shown', progress > 0.8);
+    text.style.setProperty('--show', (smoothstep(progress, 0.76, 0.9) * (1 - leaving.now) * (1 - smoothstep(tear, 0, 0.2))).toFixed(3));
+    text.classList.toggle('is-shown', progress > 0.8 && tear < 0.2);
     pipeline.render(scene, camera);
     if (!still) wipe.render(1 - progress / PAINT_START, time);
+    if (tear > 0) wipeAway.render(tear, time);
   };
   canvas.addEventListener('click', () => { if (lifted >= 0 && lifts[lifted] > 0.5) follow(links[lifted % links.length].href); });
 
@@ -317,7 +325,7 @@ async function start() {
   // Only draw while the section is on screen.
   new IntersectionObserver(([entry]) => {
     last = performance.now();
-    if (entry.isIntersecting) progress = Math.abs(progress - scrollProgress()) > 0.5 ? scrollProgress() : progress;
+    if (entry.isIntersecting && Math.abs(reached - scrollProgress()) > 0.5) reached = scrollProgress();
     renderer.setAnimationLoop(entry.isIntersecting ? frame : null);
   }).observe(track);
 }

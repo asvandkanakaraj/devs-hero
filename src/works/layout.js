@@ -13,13 +13,15 @@ export const FOV = 40;
 export const COUNT = 30;
 const HALF_HEIGHT = CAMERA_Z * Math.tan(MathUtils.degToRad(FOV / 2));
 
-// The section starts by being painted over the hero's last screen. That takes this share of its
-// scroll and happens at negative progress: PAINT_START is nothing painted, 0 is all of it.
-// Must match the heights in works.css: 150vh of 690vh.
-export const PAINT_SHARE = 150 / 690;
-export const PAINT_START = -PAINT_SHARE / (1 - PAINT_SHARE);
-export const toProgress = (share) => (share - PAINT_SHARE) / (1 - PAINT_SHARE);
-export const toShare = (progress) => progress * (1 - PAINT_SHARE) + PAINT_SHARE;
+// The section starts by being painted over the screen before it. That happens at negative progress: PAINT_START
+// is nothing painted, 0 is all of it. After 1 it is torn away itself, down to the Projects underneath; at
+// TEAR_END nothing is left of it. Lengths in vh, the same as the heights in works.css.
+const PAINT = 150, POSTERS = 540, TEAR = 150;
+export const PAINT_START = -PAINT / POSTERS;
+export const TEAR_END = 1 + TEAR / POSTERS;
+// `share` = 0-1 of the section's whole scroll.
+export const toProgress = (share) => (share * (PAINT + POSTERS + TEAR) - PAINT) / POSTERS;
+export const toShare = (progress) => (progress * POSTERS + PAINT) / (PAINT + POSTERS + TEAR);
 
 // When each part of the scroll happens.
 export const TIMING = {

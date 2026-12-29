@@ -9,7 +9,8 @@
 .is-held #torn { display: none; }
 /* Named fonts first: on some Linux machines system-ui is an emoji font with almost invisible digits. */
 #works, .gallery { font-family: Inter, 'Helvetica Neue', Arial, sans-serif; }
-#works { position: relative; margin-top: -100vh; }
+/* Above the Projects section, which waits underneath. */
+#works { position: relative; z-index: 1; margin-top: -100vh; }
 .is-still#works, .is-plain#works { margin-top: 0; background: var(--field); }
 /* A still picture of the tear, only for reduced motion and browsers without WebGL2. */
 .works-torn { display: none; position: relative; z-index: 2; height: 60vh; margin-bottom: -16vh; pointer-events: none; }
@@ -17,12 +18,12 @@
 .works-torn { overflow: hidden; background: linear-gradient(var(--accent) 50%, transparent 50%); }
 .works-torn svg { display: block; width: max(100%, 1100px); height: 100%; }
 .is-still .works-torn, .is-plain .works-torn { display: block; }
-/* 100vh on screen + 150vh to paint the section in + 540vh for the posters (see PAINT_SHARE in layout.js). */
-.works-track { height: 790vh; }
+/* 100vh on screen + 150vh to paint the section in + 540vh for the posters + 150vh to tear it away (see layout.js). */
+.works-track { height: 940vh; }
 .works-stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
 /* Until it is painted, the section lies unseen over About us and must not catch the pointer. */
 #works { pointer-events: none; }
-.works-stage.is-painted, #works:is(.is-still, .is-plain) { pointer-events: auto; }
+.works-stage.is-painted:not(.is-torn), #works:is(.is-still, .is-plain) { pointer-events: auto; }
 .works-stage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
 /* Where "back" and #designs land: the settled wall. */
 #designs { position: absolute; top: calc(150vh + 540vh * 0.95); }
