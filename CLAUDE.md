@@ -70,15 +70,18 @@ Design: `docs/superpowers/specs/2026-12-29-about-us-design.md`. Only the mission
   moves it sideways and holds still on each (`PARTS`).
 - Hero colours only: grey, ink, paper. Colour appears only inside a touched photo or portrait.
 - `src/content/about.js`: all text, photos (any shape, never cropped) and founders. All placeholders for now.
-- `src/about/layout.js`: scroll shares (`PARTS`), photo placement round the text, founders' names and letters; pure maths,
+- `src/about/layout.js`: scroll shares (`PARTS`), the falling photos, founders' names and letters; pure maths,
   tested. `type.js` the giant letters behind and in front of the portraits, `index.js` scene, scroll and hover.
 - The mission text is the anchor; photos have three ranks (lead, support, small). Keep the text the strongest thing.
+- The photos fall while the visitor scrolls, from the hero's tear until the red covers them (`columns`, `fallen` in `layout.js`, speed `SPEED`):
+  in two endless columns beside the text, tumbling at the top and bottom edge and flat in the middle. The user rejected still photos, and photos
+  cut off by the screen edge. On phones they pass behind the text and dissolve there. The heading sits above the text, clear of the columns.
 - Small effects (`EXTRAS` in `index.js`) are secondary: the section must look finished with `?effects=off`.
 - With reduced motion or no WebGL2 it is an ordinary page.
 - `node scripts/about-check.mjs` checks it on the dev server, also with 5 and 14 photos and long and short names.
 
 ## Featured works section
-Design: `docs/superpowers/specs/2026-12-29-featured-works-design.md`. Order of chapters: Designs (done), Projects (landing page done), Media.
+Design: `docs/superpowers/specs/2026-12-29-featured-works-design.md`. Order of chapters: Designs (done), Projects (done, without case studies), Media.
 - Scroll: painted in over the hero's last screen, which stays pinned -> title among loose posters -> turning ring -> tilted wall with text and button.
 - Own colours: red, paper, ink, blue as the one accent, set at the top of `src/works/works.css`. Never in the hero.
 - `src/content/works.js`: all text, posters and links. The posters are public domain placeholders.
@@ -106,13 +109,19 @@ Reference: lusion.co, for the cards and their motion only, never the look. Appro
   placeholders. `href: null` = the button shows but does nothing; with an `href` the whole card becomes the link.
 - `#projects-hold` keeps the section in place under the Designs wall while that is torn away (150vh, the same in `works/layout.js`,
   `works.css` and `projects.css`). `#works` progress runs from 1 to `TEAR_END` during the tear.
-- `src/projects/index.js`: the page is ordinary HTML; the scene draws each picture over its place in it. The canvas travels with the page
+- `src/projects/`: `list.js` builds the page (heading, cards, labels) as ordinary HTML; `scene.js` draws each picture over its place in it;
+  `index.js` is the landing page's section, `page.js` the page on its own. In `scene.js`, the canvas travels with the page
   and is moved back into the window every frame, so text and pictures never drift apart. `motion.js`: lean, spring, focus pull; pure maths, tested.
 - Each picture is uncovered from the bottom up behind its own torn ink edge while it zooms out inside its frame (`unveil`, `zoom` in
   `posters/poster.js`), first as an ink print, then colour soaks in. They lean at the top and bottom of the screen. Hover: arrow, spring, focus pull.
 - With reduced motion or no WebGL2 it is an ordinary page.
 - `node scripts/projects-check.mjs` checks it, `node scripts/projects-shots.mjs` takes screenshots.
-- Next: the `/projects` page and the case studies.
+- Page with all projects (`gallery/projects/`, 12 placeholders; the landing page shows the first `featured`). From the landing page it opens in
+  place: the section itself becomes the page (`is-page`), the rest of the landing page is hidden (`on-projects` on `<html>`), and the
+  scroll position is corrected so that the cards on screen do not move. "Continue to scroll" after the last project leads to where the
+  section ends on the landing page (`#projects-end`). Going back covers the pictures and uncovers them again.
+- `node scripts/projects-page-check.mjs` checks that page.
+- Next: the case studies.
 
 ## Architecture
 - `src/config.js`: the only file needed for art changes. Colours, title text, camera keyframes, ink
@@ -161,7 +170,7 @@ and a "copy settings" button that outputs values for `config.js`.
 ## Status
 Done: scroll camera, About us (mission), ink shader + tuning panel, pillars, rocks, particles, entity, hoodie with print (approved),
 hair (approved), torn edge, mouse parallax (`camera.parallax` in `config.js`; mouse only; the camera
-slides far and turns partly back to the entity; the user wants it clearly strong), Featured works opening, Designs, and Projects on the landing page.
+slides far and turns partly back to the entity; the user wants it clearly strong), Featured works opening, Designs, and Projects with its page.
 
 ## Order of work
 1. Ground face: the user still does not like it, ask what is wrong and rework it.
