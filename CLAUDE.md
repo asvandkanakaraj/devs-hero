@@ -20,7 +20,7 @@ swap them in one at a time. So every art piece must be replaceable on its own.
 | 25-50% | Camera descends, title leaves the top, ring and pillars are revealed with real perspective change |
 | 50-75% | Settles behind the entity in the centre; its hoodie keeps flowing even when scrolling stops |
 | 75-90% | Drops past the rough front face of the ground, which sinks into black, while the next section is painted over it from below behind the moving torn edge |
-| 90-100% | The tear reaches the top and leaves a normal HTML section (headline + three columns), which stays in place |
+| 90-100% | The tear reaches the top and leaves About us, which stays in place |
 
 Always on: slow rock rotation, diagonal particles, wind in the hoodie, mouse parallax.
 
@@ -61,15 +61,29 @@ Always on: slow rock rotation, diagonal particles, wind in the hoodie, mouse par
 - The print is the real hoodie's design: `hoodie-reference.png`, scaled down to `public/hoodie-print.png`,
   placed with `slots.hoodie.print` in `config.js`.
 - Particles stay diagonal on purpose, even though the wind blows at the viewer.
-- Title ("The Drowned Library") and the end section copy are placeholders from the first version.
+- Title ("The Drowned Library") is a placeholder from the first version.
 
-## Featured works section (after the hero)
+## About us section (between the hero and Featured works)
+Design: `docs/superpowers/specs/2026-12-29-about-us-design.md`. Only the mission for now. The founders part is
+  built but switched off (commented out in `content/about.js`): the user wants a nicer design for it later. History also comes later.
+- One pinned screen (`#end` inside `#hold`), 70vh of scrolling (`--about-scroll` in `works.css`). With more than one part, scrolling
+  moves it sideways and holds still on each (`PARTS`).
+- Hero colours only: grey, ink, paper. Colour appears only inside a touched photo or portrait.
+- `src/content/about.js`: all text, photos (any shape, never cropped) and founders. All placeholders for now.
+- `src/about/layout.js`: scroll shares (`PARTS`), photo placement round the text, founders' names and letters; pure maths,
+  tested. `type.js` the giant letters behind and in front of the portraits, `index.js` scene, scroll and hover.
+- The mission text is the anchor; photos have three ranks (lead, support, small). Keep the text the strongest thing.
+- Small effects (`EXTRAS` in `index.js`) are secondary: the section must look finished with `?effects=off`.
+- With reduced motion or no WebGL2 it is an ordinary page.
+- `node scripts/about-check.mjs` checks it on the dev server, also with 5 and 14 photos and long and short names.
+
+## Featured works section
 Design: `docs/superpowers/specs/2026-12-29-featured-works-design.md`. Order of chapters: Designs (done), Projects, Media.
 - Scroll: painted in over the hero's last screen, which stays pinned -> title among loose posters -> turning ring -> tilted wall with text and button.
 - Own colours: red, paper, ink, blue as the one accent, set at the top of `src/works/works.css`. Never in the hero.
 - `src/content/works.js`: all text, posters and links. The posters are public domain placeholders.
 - `src/works/layout.js`: where each poster is (timing, ring, wall); pure maths, `npm test` checks it.
-- `src/posters/`: the reusable poster (`poster.js`: bend, wave, breeze, unroll, caption tag) and the wall's shadows,
+- `src/posters/`: the reusable poster (`poster.js`: bend, wave, breeze, unroll, caption tag, any size, cut-outs, ink version of photographs) and the wall's shadows,
   used by the tilted wall and by the designs page.
 - `src/ink/wipe.js`: the moving torn edge, used twice: hero -> end section (drawn on the hero's canvas, which lies on top
   and is torn away) and end section -> Featured works. `src/works/torn.js` is its still version for reduced motion
@@ -129,7 +143,7 @@ and a "copy settings" button that outputs values for `config.js`.
   adds a gust.
 
 ## Status
-Done: scroll camera, HTML end section, ink shader + tuning panel, pillars, rocks, particles, entity, hoodie with print (approved),
+Done: scroll camera, About us (mission), ink shader + tuning panel, pillars, rocks, particles, entity, hoodie with print (approved),
 hair (approved), torn edge, mouse parallax (`camera.parallax` in `config.js`; mouse only; the camera
 slides far and turns partly back to the entity; the user wants it clearly strong), Featured works opening and Designs.
 
