@@ -63,8 +63,9 @@ else addEventListener('load', followLink, { once: true });
 // would otherwise move the designs page to it while going back. See goThere().
 const landing = document.querySelector('main');
 let covered = false, place = 0;
+const home = document.title, homeUrl = location.pathname;
 if (history.scrollRestoration === 'manual') addEventListener('load', () => scrollTo({ top: +sessionStorage.getItem('place'), behavior: 'instant' }), { once: true });
-addEventListener('pagehide', () => { if (history.scrollRestoration === 'manual') sessionStorage.setItem('place', covered ? place : scrollY); });
+addEventListener('pagehide', () => { if (history.scrollRestoration === 'manual') sessionStorage.setItem('place', document.documentElement.dataset.place ?? (covered ? place : scrollY)); });
 
 // Below 0 while the section is being painted in, above 1 while it is torn away.
 const scrollProgress = () => {
@@ -120,6 +121,7 @@ async function start() {
   const wipe = createWipe(renderer, works.opening.color), wipeAway = createWipe(renderer, works.opening.color, { away: true });
   const view = { aspect: 1 };
   const resize = () => {
+    if (!covered && !canvas.clientWidth) return;
     if (covered) { view.aspect = document.documentElement.clientWidth / innerHeight; return; }
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     camera.aspect = view.aspect = canvas.clientWidth / canvas.clientHeight;
@@ -130,7 +132,7 @@ async function start() {
   // `shown` is the last place the visitor chose.
   let trackHeight = track.offsetHeight, shown = scrollProgress();
   const keepPlace = () => {
-    if (covered || track.offsetHeight === trackHeight) return;
+    if (covered || !track.offsetHeight || track.offsetHeight === trackHeight) return;
     trackHeight = track.offsetHeight;
     if (!still && shown > PAINT_START) scrollTo({ top: scrollY + track.getBoundingClientRect().top + toShare(shown) * (trackHeight - innerHeight), behavior: 'instant' });
   };
@@ -181,7 +183,7 @@ async function start() {
   const leaving = { to: 0, now: 0 };
   let prepareDesigns = null;
   const frame = (now) => {
-    if (covered) return;
+    if (covered || !track.offsetHeight) return; // another page has taken this page's place
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
     reached = still ? 1 : damp(reached, shown = scrollProgress(), config.camera.damping, dt);
@@ -242,7 +244,6 @@ async function start() {
 
   // --- the designs page ---
   // It opens on top of this one and takes over the posters where they are, so there is no cut.
-  const home = document.title, homeUrl = location.pathname;
   const designsUrl = new URL(designs.cta.href, location.href).pathname;
   let gallery = null, away = false, busy = false, preparing = null;
   const prepare = () => preparing ??= import('../gallery/index.js').then(({ createGallery }) => {

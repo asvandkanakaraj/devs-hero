@@ -1,4 +1,4 @@
-/* Projects. An ordinary page; in the scene (.has-scene) the pictures are drawn by index.js over the same places.
+/* Projects: the section on the landing page, and the page with all of them (.is-page). An ordinary page; in the scene (.has-scene) the pictures are drawn by scene.js over the same places.
    Grey like About us, so the red chapter stands between two grey ones. */
 .projects { position: relative; min-height: 100vh; padding: 0 6vw 16vh; overflow: clip; background: var(--accent); color: var(--ink); font-family: Inter, 'Helvetica Neue', Arial, sans-serif; }
 #projects-hold { position: relative; }
@@ -10,14 +10,16 @@
 /* Where a link to #projects lands. */
 #projects { position: absolute; top: 0; }
 .is-held #projects { top: 150vh; }
+/* Where the section's last screen begins. */
+#projects-end { position: absolute; bottom: 100vh; }
 
 .projects-scene { display: none; }
 .has-scene .projects-scene { display: block; position: absolute; top: 0; left: 0; width: 100%; height: 100vh; pointer-events: none; }
 .projects > :not(canvas) { position: relative; }
 
 .projects header { display: grid; grid-template-columns: auto 1fr; gap: 4.5vw; align-items: end; padding-top: 8vh; margin-bottom: 6.5vh; }
-.projects h2 { margin: 0; font: 400 clamp(3.4rem, min(12.6vw, 28vh), 16rem) / 0.86 Gloock, serif; text-transform: uppercase; }
-.projects header p { margin: 0 0 0.9em; max-width: 26ch; line-height: 1.5; font-size: clamp(1rem, 1.25vw, 1.3rem); }
+.projects-title { margin: 0; font: 400 clamp(3.4rem, min(12.6vw, 28vh), 16rem) / 0.86 Gloock, serif; text-transform: uppercase; }
+.projects-line { margin: 0 0 0.9em; max-width: 26ch; line-height: 1.5; font-size: clamp(1rem, 1.25vw, 1.3rem); }
 
 .projects-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 13vh 3.4vw; margin: 0; padding: 0; list-style: none; }
 .project { position: relative; display: flex; flex-direction: column; min-width: 0; }
@@ -25,12 +27,34 @@
 .project-picture img { display: block; width: 100%; height: 100%; object-fit: cover; outline: 2px solid var(--ink); }
 .has-scene .project-picture img { opacity: 0; outline: none; }
 
+/* --- the page with all projects --- */
+/* It opens in place: the rest of the landing page steps aside. See index.js. */
+.on-projects { overflow-anchor: none; }
+.on-projects :is(#track, #hold, #works) { display: none; }
+.on-projects #scene { visibility: hidden; }
+.projects:not(.is-page) :is(.is-extra, .projects-back, .projects-count), .projects.is-page :is(.is-all, .projects-line), .projects:not(.is-page) .is-onward { display: none; }
+.projects-back { display: block; width: fit-content; margin: 0 0 0 -0.6rem; padding: 0.6rem; color: inherit; }
+.projects.is-page { padding-top: 4vh; }
+.projects.is-page header { padding-top: 3.5vh; }
+.projects-back svg { display: block; width: 3.2rem; transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.projects-back:is(:hover, :focus-visible) svg { transform: translateX(-0.5rem); }
+.projects-back:focus-visible { outline: 3px solid var(--blue); }
+.projects-count { display: flex; flex-direction: column; justify-self: end; align-self: stretch; justify-content: space-between; align-items: end; padding: 0.5vw 0 0.9vw; }
+.projects-count > span:first-child { font: 400 clamp(2rem, 4.4vw, 5.6rem) / 0.9 Gloock, serif; font-variant-numeric: tabular-nums; }
+.projects-count svg { width: clamp(1.8rem, 3.4vw, 4.4rem); stroke-width: 1.7; }
+/* The arrow is drawn in one stroke. */
+.has-scene .projects-count path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.has-scene .is-shown .projects-count path { stroke-dashoffset: 0; transition: stroke-dashoffset 1s 0.8s cubic-bezier(0.6, 0, 0.2, 1); }
+.has-scene .projects-count { opacity: 0; transition: opacity 0.3s; }
+.has-scene .is-shown .projects-count { opacity: 1; transition: opacity 0.4s 0.4s; }
+
+/* --- a card --- */
 /* The arrow slides in from the left and pushes the name aside. */
-.project h3 { position: relative; margin: 1.5rem 0 0; font: 400 clamp(1.9rem, 3.1vw, 4rem) / 1.05 Gloock, serif; overflow: clip; overflow-clip-margin: 0.2em; }
-.project h3 > svg { position: absolute; left: 0; top: 0.34em; width: 0.95em; stroke-width: 2; opacity: 0; transform: translateX(-120%); transition: transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s; }
-.project h3 > span { display: inline-block; transition: transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.project:is(:hover, .is-active) h3 > svg { opacity: 1; transform: none; }
-.project:is(:hover, .is-active) h3 > span { transform: translateX(1.22em); }
+.project-name { position: relative; margin: 1.5rem 0 0; font: 400 clamp(1.9rem, 3.1vw, 4rem) / 1.05 Gloock, serif; overflow: clip; overflow-clip-margin: 0.2em; }
+.project-name > svg { position: absolute; left: 0; top: 0.34em; width: 0.95em; stroke-width: 2; opacity: 0; transform: translateX(-120%); transition: transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s; }
+.project-name > span { display: inline-block; transition: transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.project:is(:hover, .is-active) .project-name > svg { opacity: 1; transform: none; }
+.project:is(:hover, .is-active) .project-name > span { transform: translateX(1.22em); }
 .project > p { margin: 0.7rem 0 1.5rem; max-width: 44ch; font-size: clamp(1rem, 1.2vw, 1.25rem); line-height: 1.5; text-wrap: pretty; }
 
 .project-foot { display: flex; justify-content: space-between; align-items: end; gap: 1.2rem 2rem; margin-top: auto; }
@@ -46,6 +70,7 @@
 .projects .ink-button { cursor: default; }
 .projects .ink-button[href] { cursor: pointer; }
 .projects-all { display: grid; justify-items: center; margin-top: 15vh; }
+.is-onward svg { rotate: 90deg; }
 
 /* Text reveals: the pieces come from reveal.js, the shared rules are in gallery.css. */
 .has-scene .project > p, .has-scene .project-foot { opacity: 0; translate: 0 1rem; transition: opacity 0.3s, translate 0.3s; }
@@ -57,19 +82,20 @@
 
 /* No pointer to hover with: the arrow is always there. */
 @media (hover: none) {
-  .project h3 > svg { opacity: 1; transform: none; }
-  .project h3 > span { transform: translateX(1.22em); }
+  .project-name > svg { opacity: 1; transform: none; }
+  .project-name > span { transform: translateX(1.22em); }
 }
 @media (max-aspect-ratio: 1/1) {
   .projects header { grid-template-columns: 1fr; gap: 1.4rem; }
-  .projects h2 { font-size: 17vw; }
+  .projects-title { font-size: 17vw; }
+  .projects-count { flex-direction: row; justify-self: stretch; align-items: center; padding: 0; }
   .projects-grid { grid-template-columns: 1fr; gap: 9vh; }
   .project-foot { flex-direction: column; align-items: start; }
 }
 
 /* Reduced motion and no WebGL2: a still tear above an ordinary page. */
 .projects-torn { display: none; position: relative; z-index: 1; height: 34vh; margin-bottom: -12vh; overflow: hidden; pointer-events: none; background: linear-gradient(var(--field) 50%, transparent 50%); }
-#projects-hold:not(.is-held) .projects-torn { display: block; }
-#projects-hold:not(.is-held) .projects header { padding-top: 24vh; }
+#projects-hold.is-flat .projects-torn { display: block; }
+#projects-hold.is-flat .projects header { padding-top: 24vh; }
 .projects-torn svg { display: block; width: max(100%, 1100px); height: 100%; }
 @media (prefers-reduced-motion: reduce) { .projects * { transition: none !important; } }
