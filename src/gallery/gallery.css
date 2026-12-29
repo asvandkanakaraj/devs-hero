@@ -1,0 +1,90 @@
+/* The page scrolls with the browser's own scrollbar; the scene stays fixed behind it. */
+.gallery { position: relative; z-index: 10; min-height: 100vh; overflow-x: clip; background: var(--field); color: var(--paper); }
+/* Built ahead of time, while the landing page is still showing. */
+.gallery.is-waiting { position: fixed; inset: 0; overflow: hidden; visibility: hidden; }
+.gallery-scene, .gallery-backdrop, .gallery-backdrop canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
+.gallery-scene { pointer-events: none; }
+.gallery-scroll { position: relative; }
+.gallery main { padding: 0 6vw 14vh; transition: opacity 0.5s, filter 0.6s; }
+
+.gallery-back { display: inline-block; margin: 5vh 0 0 -0.6rem; padding: 0.6rem; color: inherit; }
+.gallery-back svg { display: block; width: 3.2rem; transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.gallery-back:hover svg, .gallery-back:focus-visible svg { transform: translateX(-0.5rem); }
+.gallery header { display: grid; grid-template-columns: auto 1fr; gap: 5vw; align-items: end; margin: 3vh 0 11vh; }
+.gallery h1 { margin: 0; font: 400 clamp(3.4rem, 14.5vw, 17rem) / 0.86 Gloock, serif; text-transform: uppercase; }
+.gallery header p { margin: 0 0 0.9em; max-width: 26ch; line-height: 1.5; font-size: clamp(1rem, 1.25vw, 1.3rem); }
+
+.gallery-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 11vh 3.4vw; margin: 0; padding: 0; list-style: none; }
+.gallery-grid button { display: block; width: 100%; aspect-ratio: 7 / 10; padding: 0; border: 0; background: none; cursor: pointer; color: inherit; font: inherit; }
+.gallery-grid button:focus-visible, .gallery-back:focus-visible { outline: 3px solid var(--blue); outline-offset: 8px; }
+.gallery-more { display: grid; justify-items: center; gap: 1rem; margin-top: 13vh; }
+.gallery-more p { margin: 0; font-variant-numeric: tabular-nums; }
+.gallery .ink-button { border: 0; font: inherit; font-weight: 600; cursor: pointer; }
+.gallery .ink-button[hidden] { display: none; }
+
+/* An opened poster: the wall behind it is a blurred still, the poster is drawn above the page. */
+.gallery-backdrop { width: 100%; transform: scale(1.06); overflow: hidden; visibility: hidden; filter: none; transition: filter 0.7s ease-out; }
+.gallery-scene { z-index: 1; }
+.gallery-scroll { z-index: 2; }
+.gallery.is-clear .gallery-scene { z-index: 3; }
+.gallery.is-clear .gallery-backdrop { visibility: visible; }
+.gallery.is-open .gallery-backdrop { filter: blur(12px) brightness(0.36); }
+.gallery.is-open main { opacity: 0.12; filter: blur(12px); }
+.gallery.is-moving .gallery-grid { pointer-events: none; }
+
+.credits { position: fixed; inset: 0; z-index: 4; display: grid; align-items: center; overflow-y: auto; overscroll-behavior: contain; }
+.credits[hidden], .credits-full[hidden], .credits-picture[hidden] { display: none; }
+.credits-panel { margin: 6vh 6vw 6vh 54vw; opacity: 0; transition: opacity 0.3s; }
+.is-shown .credits-panel { opacity: 1; }
+.credits h2 { margin: 0; font: 400 clamp(2.4rem, 5vw, 6rem) / 0.98 Gloock, serif; }
+.credits dl { display: grid; gap: 0.9rem; margin: 2.2rem 0; }
+.credits dl div { display: grid; grid-template-columns: 7rem 1fr; }
+.credits dt { opacity: 0; transition: opacity 0.4s 0.55s; }
+.is-shown dt { opacity: 0.7; }
+.credits dd { margin: 0; font-weight: 600; }
+.credits-panel > p { max-width: 42ch; margin: 0 0 2.4rem; line-height: 1.6; }
+.credits-buttons { display: flex; flex-wrap: wrap; gap: 1rem; opacity: 0; translate: 0 1rem; transition: opacity 0.5s 1.25s, translate 0.6s 1.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.is-shown .credits-buttons { opacity: 1; translate: 0 0; }
+.gallery .ink-button.is-plainer { background: var(--paper); color: var(--ink); }
+.gallery .ink-button.is-plainer:is(:hover, :focus-visible) { background: var(--blue); }
+.credits-full { position: fixed; inset: 0; width: 100%; padding: 3vh 3vw; border: 0; background: var(--ink); cursor: zoom-out; }
+.credits-full img { width: 100%; height: 100%; object-fit: contain; }
+.credits-picture { display: block; width: auto; max-height: 45vh; margin-bottom: 2rem; }
+
+/* Text reveals (reveal.js). They run when a parent gets .is-in or .is-shown. */
+.reveal > b { display: inline-block; font-weight: inherit; white-space: nowrap; }
+.reveal > b > span { display: inline-block; overflow: hidden; vertical-align: top; }
+.reveal > b > span > span { display: inline-block; white-space: pre; }
+/* Slots are cut a little larger than the letters, so nothing is shaved off. */
+.reveal-letters > b > span { padding: 0.06em 0.03em 0.2em; margin: -0.06em -0.03em -0.2em; }
+.reveal-letters > b > span > span { transform: translateY(125%) rotate(9deg); transform-origin: 0 100%; transition: transform 0.35s ease-in; }
+.reveal-words > b > span > span { opacity: 0; transform: translateY(90%); transition: opacity 0.25s, transform 0.35s; }
+.reveal-typed > b > span > span { opacity: 0; }
+:is(.is-in header, .is-shown) .reveal-letters > b > span > span { transform: none; transition: transform 0.95s calc(var(--i) * 45ms + 120ms) cubic-bezier(0.16, 1, 0.3, 1); }
+:is(.is-in header, .is-shown) .reveal-words > b > span > span { opacity: 1; transform: none; transition: opacity 0.6s calc(var(--i) * 28ms + 650ms), transform 0.8s calc(var(--i) * 28ms + 650ms) cubic-bezier(0.16, 1, 0.3, 1); }
+.is-shown .reveal-typed > b > span > span { opacity: 1; transition: opacity 0.01s calc(var(--i) * 32ms + 550ms); }
+.gallery-back, .gallery-more { opacity: 0; transition: opacity 0.4s; }
+.is-in :is(.gallery-back, .gallery-more) { opacity: 1; transition: opacity 0.7s 0.7s; }
+
+/* No WebGL2: a plain grid. */
+.is-plain .gallery-grid button { aspect-ratio: auto; }
+.is-plain .gallery-grid img { display: block; width: 100%; height: auto; outline: 2px solid var(--ink); }
+.is-plain .gallery-grid p { margin: 0.8rem 0 0; }
+.is-plain .gallery-scene { display: none; }
+.is-plain .credits { background: rgb(58 5 9 / 0.94); }
+.is-plain .credits-picture { position: absolute; left: 12vw; top: 8vh; height: 84vh; max-height: none; margin: 0; }
+
+@media (max-aspect-ratio: 1/1) {
+  .gallery-grid { grid-template-columns: repeat(2, 1fr); gap: 7vh 6vw; }
+  .gallery header { grid-template-columns: 1fr; gap: 1.4rem; margin-bottom: 7vh; }
+  .gallery h1 { font-size: 18vw; }
+  .credits { align-items: start; }
+  .credits-panel { margin: 54vh 6vw 5vh; }
+  .credits h2 { font-size: 2.3rem; }
+  .credits dl { margin: 1.1rem 0; gap: 0.4rem; }
+  .credits-panel > p { margin-bottom: 1.3rem; line-height: 1.45; }
+  .is-plain .credits-picture { left: 14vw; top: 4vh; height: 46vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gallery *, .gallery { transition: none !important; }
+}
