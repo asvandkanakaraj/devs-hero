@@ -19,8 +19,8 @@ swap them in one at a time. So every art piece must be replaceable on its own.
 | 0-25% | Big title in the 3D scene, rocks tumbling in front of it, top of the stone ring at the bottom edge |
 | 25-50% | Camera descends, title leaves the top, ring and pillars are revealed with real perspective change |
 | 50-75% | Settles behind the entity in the centre; its hoodie keeps flowing even when scrolling stops |
-| 75-90% | Drops past the rough front face of the ground, which sinks into black, met by the torn edge of the next section |
-| 90-100% | Flat colour takes over, then a normal HTML section (headline + three columns) |
+| 75-90% | Drops past the rough front face of the ground, which sinks into black, while the next section is painted over it from below behind the moving torn edge |
+| 90-100% | The tear reaches the top and leaves a normal HTML section (headline + three columns), which stays in place |
 
 Always on: slow rock rotation, diagonal particles, wind in the hoodie, mouse parallax.
 
@@ -71,8 +71,10 @@ Design: `docs/superpowers/specs/2026-12-29-featured-works-design.md`. Order of c
 - `src/works/layout.js`: where each poster is (timing, ring, wall); pure maths, `npm test` checks it.
 - `src/posters/`: the reusable poster (`poster.js`: bend, wave, breeze, unroll, caption tag) and the wall's shadows,
   used by the tilted wall and by the designs page.
-- `src/works/wipe.js` the moving torn edge of the transition (`torn.js` is its still version for reduced motion
-  and no WebGL2), `index.js` scroll, hover, render loop and the handover to the designs page.
+- `src/ink/wipe.js`: the moving torn edge, used twice: hero -> end section (drawn on the hero's canvas, which lies on top
+  and is torn away) and end section -> Featured works. `src/works/torn.js` is its still version for reduced motion
+  and no WebGL2.
+- `src/works/index.js` scroll, hover, render loop and the handover to the designs page.
 - Own canvas and scene, sharing the ink shader. The hero stops drawing while it is covered.
 - Designs page (`gallery/designs/`, design in `docs/superpowers/specs/2026-12-29-designs-page-design.md`): `src/gallery/`,
   text and posters in `src/content/designs.js` (200 placeholders). From the landing page it opens in place: the
@@ -105,8 +107,8 @@ Design: `docs/superpowers/specs/2026-12-29-featured-works-design.md`. Order of c
 4. Wobble and break lines with noise.
 5. Outline pass: second difference of 1/depth (zero on any flat surface) + normal differences, fading
    normal lines with distance. Lines inside dark pieces are drawn pale.
-6. The torn wipe is not in the shader: `src/tornEdge.js` cuts a strip above the HTML end section, so the edge
-   always moves exactly with the page.
+6. The torn wipe (`wipe.js`) is drawn on the finished frame. `#hold` in `index.html` keeps the end section in place
+   under it. With reduced motion the section scrolls in as before, with the still edge from `src/tornEdge.js`.
 
 Tuning panel (add `?debug` to the URL): line spacing, thickness, wobble, outline width, shadow threshold, plus a grey-model toggle
 and a "copy settings" button that outputs values for `config.js`.

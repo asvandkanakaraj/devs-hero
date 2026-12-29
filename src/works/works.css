@@ -1,7 +1,11 @@
 /* The colours of Featured works and its pages. The hero keeps its own, in config.js. */
 :root { --field: #a7131b; --paper: #f5f5f3; --blue: #5fa9c6; }
-/* The hero's last screen is held in place while the section is painted over it. */
-#end.is-held { position: sticky; }
+/* The end section is held in place twice: for one screen of scrolling while the hero above it is torn
+   away (see ink/wipe.js), and at its bottom while Featured works is painted over it. */
+#hold.is-held { position: sticky; margin-top: -100vh; }
+#hold.is-held::after { content: ''; display: block; height: 100vh; }
+.is-held #end { position: sticky; top: 0; }
+.is-held #torn { display: none; }
 /* Named fonts first: on some Linux machines system-ui is an emoji font with almost invisible digits. */
 #works, .gallery { font-family: Inter, 'Helvetica Neue', Arial, sans-serif; }
 #works { position: relative; margin-top: -100vh; }

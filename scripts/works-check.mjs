@@ -26,6 +26,21 @@ const shot = (page, name) => page.screenshot({ path: `screenshots/check-${name}.
 
 const checks = [
   async () => {
+    const page = await open('?quality=full');
+    const at = (share) => page.evaluate((k) => scrollTo(0, document.querySelector('#track').offsetHeight * k), share);
+    const top = () => page.evaluate(() => Math.round(document.querySelector('#end').getBoundingClientRect().top));
+    const tops = [];
+    for (const share of [0.85, 0.9, 0.96, 1]) { await at(share); await page.waitForTimeout(250); tops.push(await top()); }
+    report('the end section waits in place while the hero is torn away', tops.every((y) => y === 0), tops.join(' '));
+    await page.waitForFunction(() => document.querySelector('#scene').style.visibility === 'hidden');
+    await at(0.9);
+    await page.waitForTimeout(1800);
+    const one = await shot(page, 'hero-tear');
+    await page.waitForTimeout(250);
+    report('the hero comes back, and its torn edge keeps moving', !one.equals(await page.screenshot()));
+    return page;
+  },
+  async () => {
     const page = await open('#designs');
     await settled(page);
     const rest = await page.screenshot();
@@ -46,7 +61,7 @@ const checks = [
     await page.waitForSelector('.gallery.is-in:not(.is-moving)');
     report('designs page opens', await page.locator('.gallery-grid button').count() === 32);
     await page.goBack();
-    await page.waitForTimeout(1500);
+    await page.waitForFunction(() => document.querySelector('.gallery.is-waiting'));
     await settled(page);
     const after = await page.evaluate(() => scrollY);
     report('back returns to the same place', Math.abs(after - before) < 3, `${before} -> ${after}`);

@@ -14,14 +14,14 @@ import { buildShadows } from '../posters/shadows.js';
 import { CARD } from '../posters/size.js';
 import { CAMERA_Z, COUNT, FOV, PAINT_START, TIMING, advanceSpin, cardPose, createPose, toProgress, toShare, wall } from './layout.js';
 import { tornBand } from './torn.js';
-import { createWipe } from './wipe.js';
+import { createWipe } from '../ink/wipe.js';
 
 // How a touched poster moves, in world units and shares of the full wave.
 const HOVER = { lift: 0.5, calm: 0.45, stirred: 1 };
 
 const { clamp, damp, smoothstep } = THREE.MathUtils;
 const section = document.querySelector('#works');
-const before = document.querySelector('#end');
+const before = document.querySelector('#hold');
 const track = section.querySelector('.works-track');
 const stage = section.querySelector('.works-stage');
 const canvas = section.querySelector('canvas');

@@ -1,7 +1,9 @@
-// The transition into Featured works: the section is painted over the screen before it, behind a torn
-// paper edge that never stops moving. Drawn on top of the finished frame in two steps:
-// first the torn strip (bare paper, black ink, bare paper), then everything beyond it is cut away,
+// The transition between sections: the next one is painted over the one before, from the bottom up,
+// behind a torn paper edge that never stops moving. Drawn on top of the finished frame in two steps:
+// first the torn strip (bare paper, black ink, bare paper), then one side of it is cut away,
 // so the page underneath shows through the canvas.
+//   Featured works: the canvas holds the new section, what is not painted yet is cut away.
+//   Hero (`away`):  the canvas holds the old section, what has been painted over is cut away.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { config } from '../config.js';
@@ -15,7 +17,7 @@ in vec2 vUv;
 out vec4 outColor;
 uniform float uAmount, uTime, uAspect;
 uniform vec3 uInk, uPaper;
-uniform bool uCut;
+uniform bool uCut, uAway;
 
 float hash(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -54,7 +56,7 @@ void main() {
   vec2 p = vec2((vUv.x - 0.5) * uAspect, vUv.y);
   float d = front(p, uTime) + fibres(p, uTime);
   float inside = cutAt(d);
-  if (uCut) { outColor = vec4(inside); return; }
+  if (uCut && !uAway) { outColor = vec4(inside); return; }
 
   // Inner tear: wide in some places, almost closed in others.
   float strip = 0.085 + noise(p * 3.1 + vec2(uTime * 0.16, 4.0)) * 0.14 + noise(p * 11.0 - uTime * 0.2) * 0.05;
@@ -63,15 +65,17 @@ void main() {
   float paperOut = 1.0 - cutAt(d - lip);
   float paperIn = cutAt(inner + lip * 1.4);
   float covered = 1.0 - cutAt(inner);
+  if (uCut) { outColor = vec4(covered); return; }
+  if (uAway) covered *= inside;
   vec3 colour = mix(uInk, uPaper, max(paperOut, paperIn));
   outColor = vec4(colour * covered, covered);
 }`;
 
-export function createWipe(renderer, paper) {
+export function createWipe(renderer, paper, { away = false } = {}) {
   // These colours go straight to the screen, so they are not converted to linear light.
   const screenColor = (value) => new THREE.Color().setStyle(value, THREE.LinearSRGBColorSpace);
   const shared = {
-    uAmount: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1 },
+    uAmount: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1 }, uAway: { value: away },
     uInk: { value: screenColor(config.colors.ink) }, uPaper: { value: screenColor(paper) },
   };
   const quad = (cut, blending) => new FullScreenQuad(new THREE.ShaderMaterial({
