@@ -13,6 +13,12 @@
 //   breeze         movement of a sheet that hangs from its pin
 //   roll           0 = rolled up at the top, 1 = open
 //   tag            0-1, the paper caption
+//   tone           for photographs: 1 = a wash of grey under the ink lines
+//   pale           0-1, fades towards the background colour (`field`)
+//   printed        0-1, appears from the top down
+//
+// create() also takes the sheet's own `width` and `height`, and `cutout: true` for pictures with a
+// transparent background.
 import * as THREE from 'three';
 import { ink } from '../ink/uniforms.js';
 import { encode, inkHatchGlsl } from '../ink/material.js';
@@ -23,12 +29,11 @@ const PAPER = '#f5f5f3';
 // Finer lines than the scene, so the artwork can be read while it is still ink.
 const print = { uSpacing: { value: 3.6 }, uThickness: { value: 1.1 }, uWobble: { value: 0.4 }, uBreakup: { value: 0.2 }, uShadow: { value: 0.2 }, uSolid: { value: 0.72 } };
 
-const W = CARD.width.toFixed(3), H = CARD.height.toFixed(3);
 const sheetGlsl = /* glsl */ `
 uniform float uBend, uFlutter, uWave, uBreeze, uRoll, uPinned, uTime, uCard;
-uniform vec2 uTouch;
+uniform vec2 uTouch, uSize;
 float sheetHeight(vec2 p) {
-  vec2 s = p / vec2(${W}, ${H}) * 2.0;
+  vec2 s = p / uSize * 2.0;
   float hang = clamp(0.5 - s.y * 0.5, 0.0, 1.2); // 0 at the top edge, 1 at the bottom
   float height = uBend * (0.6 * (s.x * s.x - 0.35) + 0.3 * s.x * s.y);
   height += uFlutter * 0.2 * sin(s.x * 2.2 + s.y * 1.6 + uTime * 2.6 + uCard * 2.1);
@@ -50,7 +55,7 @@ vec2 sheetSlope(vec2 p) {
 // Moves a point of the flat sheet, and its normal, to where they belong.
 void placeSheet(inout vec3 p, inout vec3 n) {
   float edge = p.z;
-  float down = ${H} * 0.5 - p.y, open = mix(0.5, ${H}, uRoll);
+  float down = uSize.y * 0.5 - p.y, open = mix(0.5, uSize.y, uRoll);
   if (abs(n.z) > 0.5) n = normalize(vec3(-sheetSlope(p.xy), 1.0)) * sign(n.z);
   if (uRoll >= 1.0 || down <= open) { p.z += sheetHeight(p.xy); return; }
   // The rest is wound up in front of the sheet, in a spiral that tightens inwards.
@@ -58,14 +63,16 @@ void placeSheet(inout vec3 p, inout vec3 n) {
   float angle = (R - sqrt(max(R * R - 2.0 * K * (down - open), 0.0))) / K;
   float r = R - K * angle;
   vec3 out3 = vec3(0.0, sin(angle), cos(angle));
-  float line = ${H} * 0.5 - open;
+  float line = uSize.y * 0.5 - open;
   p = vec3(p.x, line - r * sin(angle), sheetHeight(vec2(p.x, line)) + R - r * cos(angle)) + out3 * edge;
   n = abs(n.z) > 0.5 ? out3 * sign(n.z) : n;
 }`;
 
 const fragmentHead = /* glsl */ `
 layout(location = 1) out highp vec4 gNormalDepth;
-uniform vec3 uPaper, uInk;
+uniform vec3 uPaper, uInk, uField;
+uniform vec2 uSize;
+uniform float uTone, uExposure, uPale, uPrinted;
 uniform sampler2D uArt;
 uniform float uColour, uWave, uBreeze, uFacing, uCard, uSpacing, uThickness, uWobble, uBreakup, uShadow, uSolid, uPx;
 varying vec2 vArt;
@@ -76,16 +83,29 @@ ${inkHatchGlsl}`;
 const fragmentBody = /* glsl */ `
 {
   float light = clamp(reflectedLight.directDiffuse.r, 0.0, 1.0);
-  vec3 art = mix(uPaper, texture2D(uArt, vArt).rgb, step(0.5, vFace));
+  vec4 picture = texture2D(uArt, vArt);
+  #ifdef CUTOUT
+    if (picture.a < 0.5) discard;
+  #endif
+  // Prints in from the top, in blots.
+  if (uPrinted < 1.0 && (1.0 - vArt.y) * 0.6 + inkNoise(vArt * uSize * 1.4 + uCard) * 0.4 > uPrinted) discard;
+  vec3 art = mix(uPaper, picture.rgb, step(0.5, vFace));
   float grey = sqrt(dot(art, vec3(0.2126, 0.7152, 0.0722)));
 
   // Lines run diagonally over the sheet and never slide on it.
-  vec2 p = vArt * vec2(${W}, ${H});
+  vec2 p = vArt * uSize;
   vec2 q = vec2(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6);
   float unit = max(length(vec2(dFdx(q.x), dFdy(q.x))), 1e-5);
   float shade = 0.42 * (1.0 - smoothstep(0.1, 0.55, light));
 
   float printed = inkHatch(q, unit, max(smoothstep(0.92, 0.22, grey), shade));
+  vec3 bare = uPaper;
+  if (uTone > 0.0) {
+    // Photographs: evened out first, then ink lines over a pale wash of their own greys.
+    float tone = clamp(pow(grey, uExposure), 0.0, 1.0);
+    printed = mix(printed, inkHatch(q, unit, max(smoothstep(0.66, 0.04, tone), shade)), uTone);
+    bare = uPaper * mix(1.0, smoothstep(-0.1, 0.72, tone), uTone * 0.72);
+  }
   float shaded = inkHatch(q, unit, shade);
   // While it moves, the folds catch the light and fall into shade.
   float fold = clamp(light / uFacing - 1.0, -0.4, 0.4) * min(max(uWave, uBreeze) * 2.0, 1.0);
@@ -93,15 +113,27 @@ const fragmentBody = /* glsl */ `
   // Colour soaks in through the paper in blots.
   float blot = inkNoise(vArt * vec2(5.0, 7.0) + uCard * 3.1) * 0.65 + inkNoise(vArt * vec2(19.0, 27.0)) * 0.35;
   float soaked = smoothstep(blot - 0.12, blot + 0.12, uColour * 1.24 - 0.12);
-  gl_FragColor = vec4(inkEncode(mix(mix(uPaper, uInk, printed), mix(art, uInk, shaded), soaked)), 1.0);
+  vec3 sheet = mix(mix(bare, uInk, printed), mix(art, uInk, shaded), soaked);
+  gl_FragColor = vec4(inkEncode(mix(sheet, uField, uPale)), 1.0);
   gNormalDepth = vec4(normal, 1.0 / vViewPosition.z);
 }`;
 
 const blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
 blank.needsUpdate = true;
 
+// The power that brings a picture's average brightness to the middle, so dark photographs stay readable in ink.
+const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+function exposure(image) {
+  probe.clearRect(0, 0, 24, 24);
+  probe.drawImage(image, 0, 0, 24, 24);
+  const { data } = probe.getImageData(0, 0, 24, 24);
+  let sum = 0, seen = 0;
+  for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 128) { sum += (data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11) / 255; seen++; }
+  return seen ? THREE.MathUtils.clamp(Math.log(0.56) / Math.log(THREE.MathUtils.clamp(sum / seen, 0.05, 0.95)), 0.45, 1.4) : 1;
+}
+
 export function createPosters(renderer) {
-  const geometry = new THREE.BoxGeometry(CARD.width, CARD.height, 0.05, 16, 40, 1);
+  const cardGeometry = new THREE.BoxGeometry(CARD.width, CARD.height, 0.05, 16, 40, 1);
   const tagGeometry = new THREE.PlaneGeometry(TAG.width, TAG.height, 10, 2);
   const loader = new THREE.TextureLoader();
   const facing = { value: 1 };
@@ -119,6 +151,7 @@ export function createPosters(renderer) {
     loader.load(url, (map) => {
       settle();
       if (!picture.users) return map.dispose();
+      picture.uniform.exposure = exposure(map.image);
       map.colorSpace = THREE.SRGBColorSpace;
       map.anisotropy = 8;
       renderer.initTexture(map);
@@ -133,13 +166,19 @@ export function createPosters(renderer) {
     if (picture.uniform.value !== blank) picture.uniform.value.dispose();
   };
 
-  function create(item, seed, { pinned = false } = {}) {
+  function create(item, seed, { pinned = false, width = CARD.width, height = CARD.height, cutout = false, field = PAPER } = {}) {
+    const usual = width === CARD.width && height === CARD.height && !cutout;
+    // A cut-out has no paper edge, so it is a single layer.
+    const geometry = usual ? cardGeometry : cutout ? new THREE.PlaneGeometry(width, height, 12, 20) : new THREE.BoxGeometry(width, height, 0.05, 16, 24, 1);
     const own = {
       uBend: { value: 0 }, uFlutter: { value: 0 }, uWave: { value: 0 }, uBreeze: { value: 0 }, uRoll: { value: 1 },
       uPinned: { value: +pinned }, uTouch: { value: new THREE.Vector2() }, uTime: { value: 0 }, uCard: { value: seed },
       uFacing: facing, uColour: { value: 0 }, uArt: { value: blank }, uPaper: { value: new THREE.Color(PAPER) },
+      uSize: { value: new THREE.Vector2(width, height) }, uField: { value: new THREE.Color(field) },
+      uTone: { value: 0 }, uExposure: { value: 1 }, uPale: { value: 0 }, uPrinted: { value: 1 },
     };
     const material = new THREE.MeshLambertMaterial();
+    if (cutout) material.defines = { CUTOUT: '' };
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, own, print, { uPx: ink.uPx, uInk: ink.uInk });
       shader.vertexShader = shader.vertexShader
@@ -224,7 +263,7 @@ export function createPosters(renderer) {
         picture = null;
         if (pinned) { tagUniforms.uText.value.dispose(); tagUniforms.uText.value = blank; }
       },
-      show({ position, quaternion, scale, bend = 0, flutter = 0, colour = 1, wave = 0, breeze = 0, roll = 1, tag: tagShown = 0, time = 0 }) {
+      show({ position, quaternion, scale, bend = 0, flutter = 0, colour = 1, wave = 0, breeze = 0, roll = 1, tag: tagShown = 0, time = 0, tone = 0, pale = 0, printed = 1 }) {
         mesh.position.copy(position);
         mesh.quaternion.copy(quaternion);
         mesh.scale.setScalar(scale);
@@ -236,6 +275,10 @@ export function createPosters(renderer) {
         own.uBreeze.value = breeze;
         own.uRoll.value = roll;
         own.uTime.value = time;
+        own.uTone.value = tone;
+        own.uExposure.value = picture?.exposure ?? 1;
+        own.uPale.value = pale;
+        own.uPrinted.value = printed;
         if (tag) { tagUniforms.uTag.value = tagShown; tag.visible = tagShown > 0.01; }
       },
     };
